@@ -477,7 +477,9 @@ function shell(){
 async function go(v){if(!tabOK(v)){const f=document.querySelector('aside nav button');if(f&&f.dataset.v!==v)return go(f.dataset.v);return}VIEW=v;document.querySelectorAll('aside nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));if($('#ttl'))$('#ttl').innerHTML=I('open')+' '+TITLES[v];
  if(v==='attendance'){sideCollapsed=true}else if(_prevView==='attendance'){sideCollapsed=false}_prevView=v;document.body.classList.toggle('sc',sideCollapsed);document.body.classList.toggle('wide',v==='attendance');
  try{await VIEWS[v]()}catch(e){$('#main').innerHTML=`<div class="msg err">${esc(cleanErr(e.message||String(e)))}</div>`}}
-function monthPicker(id='mp'){return `<label>Month<input type="month" id="${id}" value="${ym(CUR_MONTH)}"></label>`}
+const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monthSel(id,cur){const c=String(cur||'').slice(0,7),y0=Number((c||'2026').slice(0,4));const a=Math.min(2025,y0-1),b=Math.max(2028,y0+1);let o='';for(let y=a;y<=b;y++)for(let m=1;m<=12;m++){const v=y+'-'+String(m).padStart(2,'0');o+=`<option value="${v}"${v===c?' selected':''}>${MON3[m-1]} ${y}</option>`}return `<select id="${id}">${o}</select>`}
+function monthPicker(id='mp'){return `<label>Month${monthSel(id,ym(CUR_MONTH))}</label>`}
 function pickedMonth(id='mp'){const v=$('#'+id).value;if(v)CUR_MONTH=v+'-01';return CUR_MONTH}
 
 /* ---------- views ---------- */
@@ -783,7 +785,7 @@ VIEWS.dashboard=async()=>{
 VIEWS.status=async()=>{
  const todayS=new Date(Date.now()+19800000).toISOString().slice(0,10);
  window._sm=window._sm||todayS.slice(0,7);
- $('#main').innerHTML=`<div class="card"><div class="row"><label>Month<input type="month" id="sm" value="${window._sm}"></label><button class="b" id="sg">${bt('open','Refresh')}</button><div class="mut2" style="margin-left:auto">Click any number to see the employees. Click again to collapse.</div></div></div><div id="sbody"></div>`;
+ $('#main').innerHTML=`<div class="card"><div class="row"><label>Month${monthSel('sm',window._sm)}</label><button class="b" id="sg">${bt('open','Refresh')}</button><div class="mut2" style="margin-left:auto">Click any number to see the employees. Click again to collapse.</div></div></div><div id="sbody"></div>`;
  const EX={a:{},p:{}};let D=null;
  async function load(){const mv=$('#sm').value;if(!mv)return;window._sm=mv;const m=mv+'-01';
   const [X,L]=await Promise.all([call(P('export_data',{p_month:m,p_contractor:null})),call(P('employees_list',{p_active:true,p_limit:1000}))]);
