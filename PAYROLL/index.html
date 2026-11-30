@@ -1276,7 +1276,7 @@ function bbCalcReg(e,a,dim,S,monthNo){
   r.otRate = (g==='12 HR Migrant' || e.otApp==='No') ? 0 : r.compRate;
   r.nhOtHours=a.nhOt; r.forfeited=a.forfeited;
   r.otPay=bbRound(r.otRate*Math.max(0,r.otHours-r.nhOtHours));
-  r.sundayPay = bbRound(e.sun*r.sunday);                                          // Sunday work is NOT an "excess day"
+  r.sundayPay = e.paidWO==='Yes' ? 0 : bbRound(e.sun*r.sunday);                                          // Sunday work is NOT an "excess day"
   r.woPay = e.wo===0 ? 0 : bbRound(r.woDays*e.wo);
   r.nhOtPay=bbRound(base/S.hoursPerDay*S.nhMult*r.nhOtHours);
   r.nhPay=bbRound(base*S.nhMult*r.nhWorked)+r.nhOtPay;
@@ -1549,7 +1549,7 @@ async function bbBuildWorkbook(M,opts){
     set('Earned HRA',`ROUND(${perDay(C('FIXED HRA'))}*${payDays},0)`,g.earnedHra);
     set('Incentive',`ROUND(${C('FIXED INCENTIVE')}*IF(LEFT(${C('Contractor')},LEN(IncPrefix))=IncPrefix,${C('TOTAL PAYMENT DAYS')},${C('Present Days')}),0)`,g.incentive);
     set('OT Pay',`ROUND(N($${L(X.otr)}${r})*MAX(0,${C('OT Hours')}-$${L(X.nhoth)}${r}),0)`,g.otPay);
-    set('Sunday Work Pay',`ROUND($${L(X.sunr)}${r}*${C('Sunday Worked')},0)`,g.sundayPay);
+    set('Sunday Work Pay',`IF($${L(X.pwo)}${r}="Yes",0,ROUND($${L(X.sunr)}${r}*${C('Sunday Worked')},0))`,g.sundayPay);
     set('Weekly Off Pay',`IF($${L(X.wo)}${r}=0,0,ROUND(${C('Paid Weekly Off Days')}*$${L(X.wo)}${r},0))`,g.woPay);
     set('NH/PH Pay (Day + OT)',`ROUND(${perDay(C('FIXED BASIC'))}*NHMult*${C('NH/PH Worked')},0)+$${L(X.nhotp)}${r}`,g.nhPay);
     set('Comp Off OT Pay',`ROUND(N($${L(X.cor)}${r})*${C('Comp Off OT Hours')},0)`,g.compOff);
