@@ -12,7 +12,7 @@ const NAVMAP={quality:'status',jobcalc:'billing'};
 const TITLES={quality:'Job Master',jobcalc:'Job Calculator'};
 const GROUPS=[['QUALITY',[['quality','Job Master'],['jobcalc','Job Calculator']]]];
 function shell(){
- $('#app').innerHTML=`<div class="layout"><aside><div class="brand"><img src="__BRAND__"><div><b>CP QUALITY</b><span>Classic Pack Pvt Ltd</span></div></div>
+ $('#app').innerHTML=`<div class="layout"><aside><div class="brand"><img src="__BRAND__"><div><b>CP QUALITY</b><span>Classic Pack</span></div></div>
  <nav>${GROUPS.map(([g,a])=>`<div class="ngrp">${g}</div>`+a.map(t=>`<button data-v="${t[0]}" title="${t[1]}"><span class="tile">${NAV[NAVMAP[t[0]]]}</span><span class="lb">${t[1]}</span></button>`).join('')).join('')}</nav><div class="side-foot">Role: <b style="color:var(--gold2)">quality</b></div></aside>
  <div class="content"><div class="topbar"><div style="display:flex;align-items:center;gap:12px"><button class="menu" id="mn" title="Expand / collapse menu">${I('menu')}</button><h1 id="ttl"></h1></div><div class="who"><div class="av">K</div><div>Kathiravan</div><button id="lo">${I('logout')} Log out</button></div></div><main id="main"></main></div></div>`;
  document.querySelectorAll('aside nav button').forEach(b=>b.onclick=()=>go(b.dataset.v));
