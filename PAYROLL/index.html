@@ -1120,21 +1120,46 @@ VIEWS.revCon=async()=>{const [list,cl]=await Promise.all([call(P('contractor_ter
  const cnt=()=>$('#cc').textContent=sel().length+' selected';
  $('#ca').onchange=e=>{document.querySelectorAll('.cs').forEach(k=>k.checked=e.target.checked);cnt()};document.querySelectorAll('.cs').forEach(k=>k.onchange=cnt);
  document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const c=rows.find(x=>x.contractor_id==b.dataset.h);modal(`<h2>${esc(c.contractor)} — term history</h2><table><tr><th>Effective from</th><th>Mode</th><th>Rate</th></tr>${(c.history||[]).map(h=>`<tr><td>${h.effective_from}</td><td>${esc(h.service_mode)}</td><td>${h.service_rate??''}</td></tr>`).join('')}</table>`)});
- $('#cr').onclick=()=>{const ids=sel();if(!ids.length)return toast('Tick the contractors to revise',true);
-  const m=modal(`<h2>Revise ${ids.length} contractor(s)</h2><div class="mut">Leave a field blank to keep the current value. The same change is applied to every ticked contractor.</div>
-  <div class="fg" style="margin-top:8px"><label>Effective from<input type="date" id="t_eff"></label><label>Note<input id="t_note"></label>
-  <label>Service mode<select id="t_mode"><option value="">(keep)</option><option value="none">none</option><option value="per_man_day">per_man_day</option><option value="percent_gross">percent_gross</option></select></label>
-  <label>Service rate<input id="t_sr" type="number" step="0.01"></label><label>Van per man-day<input id="t_vm" type="number" step="0.01"></label><label>Van per day<input id="t_vd" type="number" step="0.01"></label><label>Van days<input id="t_vdd" type="number" step="0.01"></label>
-  <label>EPF %<input id="t_epf" type="number" step="0.01"></label><label>ESIC %<input id="t_esic" type="number" step="0.01"></label><label>GST %<input id="t_gst" type="number" step="0.01"></label>
-  <label>NH / PH applicable<select id="t_nh"><option value="">(keep)</option><option value="true">Yes</option><option value="false">No</option></select></label></div>
-  <div class="row" style="margin-top:12px"><button class="b g" id="t_ok">${bt('check','Post revision')}</button><button class="b l" id="t_x" style="color:#0b2a5e;border-color:#0b2a5e">${bt('x','Cancel')}</button></div>`);
-  m.querySelector('#t_x').onclick=()=>m.remove();
-  m.querySelector('#t_ok').onclick=async()=>{const g=i=>m.querySelector('#'+i).value.trim();const eff=g('t_eff');if(!eff)return toast('Choose the effective date',true);
-   const t={};if(g('t_mode'))t.service_mode=g('t_mode');[['t_sr','service_rate',1],['t_vm','van_man_day_rate',1],['t_vd','van_day_rate',1],['t_vdd','van_day_days',1],['t_epf','epf_rate',100],['t_esic','esic_rate',100],['t_gst','gst_rate',100]].forEach(([i,k,d])=>{if(g(i)!=='')t[k]=Number(g(i))/d});
-   if(g('t_nh'))t.nh_ph_applicable=g('t_nh')==='true';if(!Object.keys(t).length)return toast('Nothing to change',true);
-   if(!confirm('Post for '+ids.length+' contractor(s) effective '+eff+'?'))return;let ok=0,bad=[];
-   for(const id of ids){const r=await P('contractor_terms_post',{p_contractor:id,p_effective:eff,p_terms:t,p_note:g('t_note')||null});if(r.error)bad.push(id+': '+cleanErr(r.error.message));else ok++}
-   toast(ok+' posted'+(bad.length?', '+bad.length+' failed: '+bad.join('; '):''),bad.length>0);m.remove();VIEWS.contractors()}}};
+ $('#cr').onclick=()=>{const ids=sel();if(!ids.length)return toast('Tick the contractors to revise',true);conRevPage(ids,rows)}};
+function conRevPage(ids0,rows){
+ const F=[['service_mode','SERVICE MODE','sel',[['none','none'],['per_man_day','per_man_day'],['percent_gross','percent_gross']]],['service_rate','SERVICE RATE','num'],['van_man_day_rate','VAN / MAN-DAY','num'],['van_day_rate','VAN / DAY','num'],['van_day_days','VAN DAYS','num'],['epf_rate','EPF %','pct'],['esic_rate','ESIC %','pct'],['gst_rate','GST %','pct'],['nh_ph_applicable','NH / PH','sel',[['true','Yes'],['false','No']]]];
+ const shortH={service_mode:'Service mode',service_rate:'Service rate',van_man_day_rate:'Van / man-day',van_day_rate:'Van / day',van_day_days:'Van days',epf_rate:'EPF %',esic_rate:'ESIC %',gst_rate:'GST %',nh_ph_applicable:'NH / PH'};
+ let SEL=new Set(ids0),PEND={};
+ const old=(c,k,t)=>{const v=(c.current||{})[k];if(v==null||v==='')return '';if(t==='pct')return Math.round(Number(v)*10000)/100;if(k==='nh_ph_applicable')return v?'true':'false';return v};
+ const disp=(c,k,t)=>{const v=old(c,k,t);return v===''?'-':(k==='nh_ph_applicable'?(v==='true'?'Yes':'No'):v)};
+ $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="cb">${bt('x','Back to contractors')}</button></div>
+ <div class="card"><h2>1. Revision details</h2><div class="fg"><label>Effective from<input type="date" id="t_eff"></label><label>Note / reason<input id="t_note" placeholder="e.g. Annual revision"></label></div></div>
+ <div class="card"><h2>2. Choose contractors</h2><div class="row noprint"><label>Search<input id="cq" placeholder="Contractor name"></label><button class="b l" id="csa">${bt('plus','Select all shown')}</button><button class="b l" id="csn">Select none</button><span class="mut" id="ccn"></span></div></div>
+ <div class="card"><h2>3. Set the new terms for selected</h2><div class="rvbx noprint">${F.map(([k,t,ty,op])=>`<div class="rvb"><b>${t}</b>${ty==='sel'?`<label>New value<select id="cv_${k}"><option value="">(keep)</option>${op.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></label>`:`<label>Method<select id="cm_${k}"><option value="set">Set to value</option><option value="add">Add value</option><option value="pct">Increase by %</option></select></label><label>Value<input class="n" id="cv_${k}" type="number" step="0.01" placeholder="no change"></label>`}</div>`).join('')}<div class="rvb" style="justify-content:flex-end"><button class="b l" id="cx">Clear new values</button></div></div>
+ <div class="mut" style="margin-top:6px">Tick contractors and type a value in any box: the New rate row below updates instantly. A blank box leaves that term unchanged. EPF / ESIC / GST are entered in %. You can still edit any New cell by hand.</div></div>
+ <div class="card"><h2>4. Review and post</h2><div id="ct"></div><div class="row noprint" style="margin-top:10px"><button class="b g" id="cp">${bt('save','Post revision')}</button><span class="mut" id="cinfo"></span></div></div>`;
+ $('#cb').onclick=()=>VIEWS.contractors();
+ const shown=()=>{const q=$('#cq').value.toLowerCase();return rows.filter(c=>!q||String(c.contractor).toLowerCase().includes(q))};
+ const hasP=id=>{const o=PEND[id];return o&&Object.keys(o).some(k=>o[k]!=null&&o[k]!=='')};
+ const count=()=>{$('#ccn').textContent=SEL.size+' selected';$('#cinfo').textContent=rows.filter(c=>hasP(c.contractor_id)).length+' contractor(s) with new terms'};
+ const calc=(c,k,t)=>{const raw=$('#cv_'+k).value;if(raw==='')return null;if(t==='sel')return k==='nh_ph_applicable'?raw:raw;const v=Number(raw),m=$('#cm_'+k).value,o=Number(old(c,k,t)||0);const r=m==='set'?v:m==='add'?o+v:o*(1+v/100);return Math.round(r*100)/100};
+ const draw=()=>{const rs=shown();const all=rs.length&&rs.every(c=>SEL.has(c.contractor_id));
+  $('#ct').innerHTML=`<div class="scroll"><table class="rvt"><tr><th><input type="checkbox" id="csall" ${all?'checked':''}></th><th>Contractor</th><th>Rate</th>${F.map(f=>`<th>${shortH[f[0]]}</th>`).join('')}</tr>${rs.map(c=>{const id=c.contractor_id,P1=PEND[id]||{};
+   const cell=([k,t,ty,op])=>{const v=P1[k]==null?'':P1[k];if(ty==='sel')return `<td><select class="nv" data-k="${k}"><option value="">${disp(c,k,ty)}</option>${op.map(o=>`<option value="${o[0]}" ${String(v)===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></td>`;return `<td><input class="n nv ${v!==''?'pd':''}" data-k="${k}" type="number" step="0.01" value="${v}" placeholder="${disp(c,k,ty)}"></td>`};
+   return `<tr class="rvold" data-c="${id}"><td rowspan="2"><input type="checkbox" class="csel" ${SEL.has(id)?'checked':''}></td><td rowspan="2">${esc(c.contractor)}</td><td><b>Old rate</b></td>${F.map(f=>`<td>${disp(c,f[0],f[2])}</td>`).join('')}</tr><tr class="rvnew" data-c="${id}"><td><b>New rate</b></td>${F.map(cell).join('')}</tr>`}).join('')}</table></div>`;count()};
+ const apply1=(c,on)=>{const o=PEND[c.contractor_id]||{};F.forEach(([k,t,ty])=>{const n=calc(c,k,ty);if(n==null)return;if(on)o[k]=n;else delete o[k]});PEND[c.contractor_id]=o};
+ let tmr=null;const live=()=>{clearTimeout(tmr);tmr=setTimeout(()=>{if(!$('#cq'))return;rows.forEach(c=>{if(!SEL.has(c.contractor_id))return;const o=PEND[c.contractor_id]||{};F.forEach(([k,t,ty])=>{const n=calc(c,k,ty);if(n==null)delete o[k];else o[k]=n});PEND[c.contractor_id]=o});draw()},120)};
+ F.forEach(([k,t,ty])=>{$('#cv_'+k).oninput=live;$('#cv_'+k).onchange=live;const m=$('#cm_'+k);if(m)m.onchange=live});
+ SEL.forEach(id=>{const c=rows.find(x=>x.contractor_id===id);if(c)apply1(c,true)});
+ draw();$('#cq').oninput=draw;
+ $('#ct').onchange=ev=>{const t=ev.target;
+  if(t.id==='csall'){shown().forEach(c=>{t.checked?SEL.add(c.contractor_id):SEL.delete(c.contractor_id);apply1(c,t.checked)});draw();return}
+  const tr=t.closest('tr[data-c]');if(!tr)return;const id=Number(tr.dataset.c),c=rows.find(x=>x.contractor_id===id);
+  if(t.classList.contains('csel')){t.checked?SEL.add(id):SEL.delete(id);apply1(c,t.checked);draw();return}
+  if(t.classList.contains('nv')){const o=PEND[id]||{};o[t.dataset.k]=t.value===''?null:(t.tagName==='SELECT'?t.value:Number(t.value));PEND[id]=o;t.classList.toggle('pd',t.value!=='');count()}};
+ $('#ct').oninput=ev=>{const t=ev.target;if(t.tagName!=='INPUT'||!t.classList.contains('nv'))return;const id=Number(t.closest('tr[data-c]').dataset.c);const o=PEND[id]||{};o[t.dataset.k]=t.value===''?null:Number(t.value);PEND[id]=o;t.classList.toggle('pd',t.value!=='');count()};
+ $('#csa').onclick=()=>{shown().forEach(c=>{SEL.add(c.contractor_id);apply1(c,true)});draw()};$('#csn').onclick=()=>{rows.forEach(c=>apply1(c,false));SEL=new Set();draw()};
+ $('#cx').onclick=()=>{PEND={};draw()};
+ $('#cp').onclick=async()=>{const eff=$('#t_eff').value;if(!eff)return toast('Choose the effective date',true);
+  const list=rows.filter(c=>hasP(c.contractor_id));if(!list.length)return toast('No new terms entered',true);if(!confirm('Post for '+list.length+' contractor(s) effective '+eff+'?'))return;let ok=0,bad=[];
+  for(const c of list){const o=PEND[c.contractor_id],t={};F.forEach(([k,tt,ty])=>{const v=o[k];if(v==null||v==='')return;if(k==='service_mode')t[k]=v;else if(k==='nh_ph_applicable')t[k]=String(v)==='true';else t[k]=ty==='pct'?Number(v)/100:Number(v)});
+   if(!Object.keys(t).length)continue;const r=await P('contractor_terms_post',{p_contractor:c.contractor_id,p_effective:eff,p_terms:t,p_note:$('#t_note').value||null});if(r.error)bad.push(c.contractor+': '+cleanErr(r.error.message));else ok++}
+  toast(ok+' posted'+(bad.length?', '+bad.length+' failed: '+bad.join('; '):''),bad.length>0);VIEWS.contractors()}}
 
 /* ===== other pay ===== */
 let OPD=[],OPP={};
