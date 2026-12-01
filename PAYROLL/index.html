@@ -581,20 +581,32 @@ async function showMonth(tile){const m=CUR_MONTH;const MN=['January','February',
  if(MDET==='joined'&&!rowsJ.length&&rowsR.length)MDET='relieved';
  drawDet();
  document.querySelectorAll('.hcb[data-d]').forEach(b=>b.onclick=()=>{MDET=b.dataset.d;document.querySelectorAll('.hcb[data-d]').forEach(x=>x.classList.toggle('pick',x===b));drawDet()});
- const calcDetail=async k=>{const T={na:'Employees with no attendance',cr:'Employees with rate problems',pi:'Employees with pending UAN / ESI'};
+ const calcDetail=async k=>{const T={na:'Employees with no attendance',cr:'Employees with a rate problem',pi:'Employees with pending UAN / ESI'};
   const {data,error}=await P('register_get',{p_month:m,p_contractor:null});if(error){toast('Could not load the details. Try again.',true);return}
   let CL=CONTRACTORS||[];if(!CL.length){const g=await P('month_get',{p_month:m});CL=(g.data&&g.data.by_contractor)||[]}
   const nm=x=>x.contractor||(CL.find(c=>c.contractor_id===x.contractor_id)||{}).name||'';
   const all=(data&&data.rows)||[];
   const rows=k==='na'?all.filter(x=>x.status==='NO ATTENDANCE'):k==='cr'?all.filter(x=>x.status==='CHECK RATE'):all.filter(x=>x.uan_pending||x.esi_pending);
-  const issue=x=>k==='na'?'No attendance entered for the month':k==='cr'?'Rate is missing or needs checking':[x.uan_pending?'UAN pending':'',x.esi_pending?'ESI pending':''].filter(Boolean).join(' + ');
-  const md=modal(`<h3>${T[k]} - ${mname} (${rows.length})</h3><div class="tbl" style="max-height:60vh;overflow:auto"><table><tr><th>Emp ID</th><th>Name</th><th>Contractor</th><th>Group</th><th>Gender</th><th>Issue</th></tr>${rows.map(x=>`<tr><td>${esc(x.emp_id)}</td><td>${esc(x.name)}</td><td>${esc(nm(x))}</td><td>${esc(x.grp)}</td><td>${esc(x.gender)}</td><td>${esc(issue(x))}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">No employees to show.</td></tr>'}</table></div><div class="row" style="margin-top:10px"><button class="b l" id="cdx">${bt('down','Excel / CSV')}</button><button class="b" id="cdc">Close</button></div>`);
+  const nf=v=>Number(v||0).toLocaleString('en-IN');
+  const issue=x=>k==='na'?'No attendance entered for '+mname:k==='cr'?'Marked "Review required" - rate not confirmed':[x.uan_pending?'UAN pending':'',x.esi_pending?'ESI pending':''].filter(Boolean).join(' + ');
+  const why={na:'These employees have no attendance in '+mname+', so their pay is zero. <b>Where to fix:</b> Attendance tab - enter the days for the employee (or relieve the employee in Employees if they have left).',
+   cr:'These employees are flagged <b>Review required</b> on the employee record, which means the rate was not confirmed. The rate on file is shown below (Daily = per day, Monthly = per month). <b>Where to fix:</b> check the rate in Revisions (New rate revision) if it is wrong, then open the employee in the Employees tab, Edit, and set <b>Review required = No</b>. The flag stays until you clear it.',
+   pi:'These employees are paid, but kept out of the PF / ESI files until the number is entered. <b>Where to fix:</b> Pending IDs tab - open the employee and enter the UAN / ESI number.'}[k];
+  const dest={na:'the Attendance tab',cr:'the Employees tab (employee record)',pi:'the Pending IDs tab'}[k];
+  const cols=k==='cr'?['Emp ID','Name','Contractor','Pay type','Basic','HRA','Incentive','Rate from']:['Emp ID','Name','Contractor','Group','Gender','Issue'];
+  const cells=x=>k==='cr'?[x.emp_id,x.name,nm(x),x.pay_type||'',nf(x.basic_rate),nf(x.hra_rate),nf(x.incentive_rate),x.rate_effective_from||'']:[x.emp_id,x.name,nm(x),x.grp,x.gender,issue(x)];
+  const md=modal(`<h3>${rows.length} ${T[k].replace('Employees','employee(s)')} - ${mname}</h3><div class="mut" style="margin-bottom:6px">${why}</div><div class="mut"><b>Click an employee to open ${dest}.</b></div><div class="tbl" style="max-height:52vh;overflow:auto;margin-top:6px"><table><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows.map(x=>`<tr data-e="${esc(x.emp_id)}" data-c="${x.contractor_id??''}">${cells(x).map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="'+cols.length+'" class="mut">No employees to show.</td></tr>'}</table></div><div class="row" style="margin-top:10px"><button class="b l" id="cdx">${bt('down','Excel / CSV')}</button><button class="b" id="cdc">Close</button></div>`);
   md.querySelector('#cdc').onclick=()=>md.remove();
-  md.querySelector('#cdx').onclick=()=>csv(rows.map(x=>({'Emp ID':x.emp_id,Name:x.name,Contractor:nm(x),Group:x.grp,Gender:x.gender,Issue:issue(x)})),'Calc_'+k+'_'+m.slice(0,7)+'.csv')};
+  const bx=md.firstElementChild;bx.style.width='50%';bx.style.minWidth='620px';bx.style.maxWidth='none';
+  md.querySelectorAll('tr[data-e]').forEach(tr=>{tr.style.cursor='pointer';tr.title='Open in '+dest;tr.onclick=async()=>{const id=tr.dataset.e;md.remove();
+   if(k==='na'){window._ac=tr.dataset.c||'';window._ad=(o&&o.month_end)||m;await go('attendance');for(let i=0;i<30&&!($('#ac')&&$('#ac').options.length>2);i++)await new Promise(r=>setTimeout(r,100));const ac=$('#ac');if(ac&&tr.dataset.c)ac.value=tr.dataset.c;const as=$('#as');if(as)as.value=id;const ar=$('#ar');if(ar)ar.click()}
+   else if(k==='cr'){await go('employees');const es=$('#es');if(es)es.value=id;const ea=$('#ea');if(ea)ea.value='';const eg=$('#eg');if(eg)eg.click();for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,100));const a=document.querySelector('#el [data-e="'+id+'"]');if(a){a.click();break}}}
+   else{await go('pending');setTimeout(()=>{const r=document.querySelector('tr[data-pe="'+id+'"]');if(r){r.scrollIntoView({block:'center'});r.style.outline='3px solid #d9b341';r.style.background='#fff3c4'}},150)}}});
+  md.querySelector('#cdx').onclick=()=>csv(rows.map(x=>Object.fromEntries(cols.map((c,i)=>[c,cells(x)[i]]))),'Calc_'+k+'_'+m.slice(0,7)+'.csv')};
  const line=(ok,txt,k)=>`<div class="chk ${ok?'ok':'bad'}"${!ok&&k?` data-k="${k}" style="cursor:pointer" title="Click to see the employees"`:''}><i>${ok?'✓':'!'}</i>${txt}${!ok&&k?' <u style="margin-left:auto;font-size:12px">View details ›</u>':''}</div>`;
  if($('#calc'))$('#calc').onclick=async()=>{const b=$('#calc');const mo=b.closest('details');if(mo)mo.open=false;b.disabled=true;b.textContent='Calculating…';$('#cr').innerHTML='<div class="mut">Calculating the register for '+mname+'. This takes a few seconds.</div>';
   try{const r=await call(P('month_calculate',{p_month:m}),'Calculated');
-   $('#cr').innerHTML=`<div class="sect" style="margin-top:12px">Calculation preview</div><div class="chkl">${line(!r.no_attendance,r.no_attendance?r.no_attendance+' employee(s) have no attendance':'Every employee has attendance','na')}${line(!r.check_rate,r.check_rate?r.check_rate+' employee(s) with rate problems':'No rate problems','cr')}${line(!(r.pending_uan||r.pending_esi),(r.pending_uan||r.pending_esi)?'Pending IDs: UAN '+r.pending_uan+', ESI '+r.pending_esi+' (kept out of the PF / ESI files)':'No pending UAN / ESI','pi')}</div>
+   $('#cr').innerHTML=`<div class="sect" style="margin-top:12px">Calculation preview</div><div class="chkl">${line(!r.no_attendance,r.no_attendance?r.no_attendance+' employee(s) have no attendance':'Every employee has attendance','na')}${line(!r.check_rate,r.check_rate?r.check_rate+' employee(s) with a rate problem (flagged "Review required")':'No rate problems','cr')}${line(!(r.pending_uan||r.pending_esi),(r.pending_uan||r.pending_esi)?'Pending IDs: UAN '+r.pending_uan+', ESI '+r.pending_esi+' (kept out of the PF / ESI files)':'No pending UAN / ESI','pi')}</div>
    <div class="kpi" style="margin-top:10px"><div>Employees<b>${r.employees}</b></div><div>Gross<b>${money(r.gross)}</b></div><div>Net<b>${money(r.net)}</b></div><div>PF<b>${money(r.pf)}</b></div><div>ESI<b>${money(r.esi)}</b></div></div>`;document.querySelectorAll('#cr .chk[data-k]').forEach(el=>el.onclick=()=>calcDetail(el.dataset.k));b.disabled=false;b.textContent='Calculate (preview only)'}
   catch(_){$('#cr').innerHTML='<div class="msg err">Calculate did not finish. Try again; if it repeats, tell the administrator.</div>';b.disabled=false;b.textContent='Calculate (preview only)'}};
  if($('#lock'))$('#lock').onclick=async()=>{if(!confirm('Lock '+mname+'? It is calculated and locked in one step. Attendance and rates will be frozen.'))return;const b=$('#lock');b.disabled=true;b.textContent='Calculating and locking…';
@@ -2360,15 +2372,20 @@ const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll
   document.querySelectorAll('#hpn [data-act]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;document.querySelectorAll(`#hpn input[data-k=${k}]`).forEach(x=>x.checked=b.dataset.act==='all')})};
  const readSel=()=>{const n={att:new Set(),reg:new Set()};document.querySelectorAll('#hpn input[data-id]').forEach(x=>{if(x.checked)n[x.dataset.k].add(x.dataset.id)});return n};
  const cmp=()=>$('#mcmp').value==='1', io=()=>$('#min').checked;
+ const setPv=h=>{$('#bpv').innerHTML=h;const pm=document.getElementById('bpv_m');if(pm)pm.innerHTML=h};
+ const openPv=()=>{if(document.getElementById('bpv_m'))return;const md=modal(`<style>.pvbig{width:90vw!important;max-width:90vw!important;max-height:90vh!important;padding:12px!important}</style><div class="row noprint" style="justify-content:space-between;align-items:center;margin-bottom:8px"><span id="pvt" style="display:flex;gap:8px;flex-wrap:wrap">${TABS.map(x=>`<button class="b ${x[0]===TAB?'g':'l'}" data-t="${x[0]}">${x[1]}</button>`).join('')}</span><span><button class="b g" id="pvdl">${bt('dl','Download Excel')}</button> <button class="b" id="pvx">Close</button></span></div><div class="bpw" id="bpv_m" style="max-height:calc(90vh - 80px)"></div>`);
+  md.firstElementChild.classList.add('pvbig');md.querySelector('#pvx').onclick=()=>md.remove();md.querySelector('#pvdl').onclick=()=>$('#mdl').click();
+  md.querySelectorAll('#pvt button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;md.querySelectorAll('#pvt button').forEach(x=>x.className='b l');b.className='b g';document.querySelectorAll('#mtabs button').forEach(x=>x.className=x.dataset.t===TAB?'b g':'b l');render()});
+  render()};
  const render=()=>{if(!M)return;$('#bph').textContent=BB.bbHeadline(M)+'  \u2022  '+M.emps.length+' employees';
   const head=(what)=>'<div class="bp-hd"><div class="bp-co">CLASSIC PACK</div><h1>'+esc(M.con.toUpperCase())+' \u2014 '+what+' \u2014 '+esc(M.monthLabel)+'</h1><div class="bp-sub">Employees: '+M.emps.length+' \u2022 Days in month: '+M.dim+'</div></div>';
   const sel={att:new Set(SEL.att),reg:SEL.reg}; if(io()&&M.hasInOut&&!cmp()){sel.att.add('In');sel.att.add('Out')}else{sel.att.delete('In');sel.att.delete('Out')}
   $('#mionote').textContent=!M.hasInOut?'No In/Out times in this month.':(cmp()?'Compress = YES hides In/Out.':'');
   $('#mtx').style.display='none';
-  if(TAB==='att'){M.miniMode=true;BB.setCompress(cmp());try{$('#bpv').innerHTML='<section class="bp-sec land">'+head('ATTENDANCE &amp; OT')+BB.bbAttSectionHtml(M,sel)+'</section>'}finally{BB.setCompress(false);M.miniMode=false}}
-  else if(TAB==='reg'){$('#bpv').innerHTML='<section class="bp-sec land">'+head('SALARY REGISTER')+BB.bbRegSectionHtml(M,sel)+'</section>'}
-  else if(TAB==='bill'){$('#bpv').innerHTML=BB.bbRenderPrint(M,sel)}
-  else{$('#bpv').innerHTML=BB.flHtml(TAB,M);$('#mtx').style.display=TAB==='epf'?'':'none'}};
+  if(TAB==='att'){M.miniMode=true;BB.setCompress(cmp());try{setPv('<section class="bp-sec land">'+head('ATTENDANCE &amp; OT')+BB.bbAttSectionHtml(M,sel)+'</section>')}finally{BB.setCompress(false);M.miniMode=false}}
+  else if(TAB==='reg'){setPv('<section class="bp-sec land">'+head('SALARY REGISTER')+BB.bbRegSectionHtml(M,sel)+'</section>')}
+  else if(TAB==='bill'){setPv(BB.bbRenderPrint(M,sel))}
+  else{setPv(BB.flHtml(TAB,M));$('#mtx').style.display=TAB==='epf'?'':'none'}};
  const load=async()=>{try{pickedMonth();$('#bpv').innerHTML='<div class="mut" style="color:#555">Loading…</div>';const c=$('#bc').value;const d=await exportFor(c);
    M=BB.bbModelFromExport(d,c?Number(c):null);if(!SEL){SEL=BB.bbDefaultSel(M,false);ALLSEL=BB.bbDefaultSel(M,true);panel()}
    if(!M.emps.length){$('#bph').textContent='';$('#bpv').innerHTML='<div class="mut" style="color:#555">No employees found for this selection. Open the month first (Months page).</div>';M=null;return}render()}catch(e){M=null;$('#bpv').innerHTML='<div class="mut" style="color:#9c0006">'+esc(cleanErr(e.message||String(e)))+'</div>'}};
@@ -2389,7 +2406,7 @@ const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll
  const dlMini=()=>TAB==='att'?(c=>dlPlain(c,['att'])):(TAB==='reg'?(c=>dlPlain(c,['reg'])):(TAB==='bill'?(c=>dlPlain(c,null)):dlFill));
  $('#mdl').onclick=()=>run(mode==='mini'?dlMini():(TAB==='epf'||TAB==='esi'?dlFill:dlMain()));
  const _old=()=>run(TAB==='att'?dl2:(TAB==='reg'?dl3:(TAB==='bill'?dl1:dlFill)));
- $('#mtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;$('#mtabs').querySelectorAll('button').forEach(x=>x.className='b l');b.className='b g';render()});
+ $('#mtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;$('#mtabs').querySelectorAll('button').forEach(x=>x.className='b l');b.className='b g';render();openPv()});
  $('#mcmp').onchange=render;$('#min').onchange=render;
  $('#bc').onchange=load;$('#mp').onchange=()=>{pickedMonth();load()};$('#bsh').onclick=load;
  $('#hap').onclick=()=>{SEL=readSel();render();$('#hmsg').textContent='Applied — the preview and downloads now use the ticked headers.'};
