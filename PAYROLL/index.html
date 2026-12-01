@@ -238,6 +238,17 @@ aside nav .ngrp{font-size:9px;letter-spacing:1.6px;padding:7px 8px 2px;margin-to
 body.sc aside{width:50px}
 .mhd{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid rgba(240,207,106,.28);border-radius:12px;background:rgba(255,255,255,.04)}
 .mhd .mut2{color:#9fb3dc;font-size:11.5px;margin-left:auto;max-width:360px;line-height:1.4}
+.stp{display:flex;align-items:center;gap:0;margin:12px 0 10px;flex-wrap:wrap}.stp>div{display:flex;align-items:center;gap:8px;font-weight:700;color:#8fa3cf;font-size:13px}.stp i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:2px solid #4b628f;font-size:12px}
+.stp .dn{color:#7ee2a8}.stp .dn i{background:#1f7a4d;border-color:#7ee2a8;color:#fff}.stp .cu{color:#ffd66b}.stp .cu i{background:#d9b341;border-color:#ffe08a;color:#000}.stp .ln{flex:0 0 40px;height:2px;background:#3b4f7c;margin:0 10px}
+.plain{font-size:15px;margin:8px 0 6px;color:#e7eefc}.big{font-size:15px;padding:10px 22px}
+.more{display:inline-block;margin-left:6px;position:relative}.more>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;padding:9px 18px;border-radius:999px;border:1.5px solid #d9b341;color:#f0cf6a;font-weight:700;font-size:13px;background:transparent}.more>summary::-webkit-details-marker{display:none}.morebox{position:absolute;z-index:5;margin-top:6px;background:#0b1f48;border:1px solid #d9b341;border-radius:10px;padding:12px;min-width:340px;display:grid;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.chkl{display:grid;gap:6px;margin-top:6px}.chk{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;font-weight:600}.chk i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:12px;color:#fff}
+.chk.ok{background:rgba(31,122,77,.25)}.chk.ok i{background:#1f7a4d}.chk.bad{background:rgba(200,50,50,.25)}.chk.bad i{background:#c83232}
+.fyr{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.fy{border:1px solid #4b628f;background:transparent;color:#aebce0;border-radius:18px;padding:6px 14px;cursor:pointer;font-weight:600}.fy.on{background:var(--gold);color:#000;border-color:var(--gold)}
+.tls{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:10px}.tl{background:#0f2d63;border:2px solid #284a8a;border-radius:10px;padding:9px 11px;text-align:left;color:#e8eefc;cursor:pointer;min-height:70px}.tl b{display:block;font-size:15px}.tl small{display:block;margin-top:3px;font-size:12px}.tl .s2{color:#aebce0;margin-top:1px}
+.tl.lk{border-color:#2e8f5d}.tl.lk small:first-of-type{color:#7ee2a8}.tl.run,.tl.cal{border-color:#d9b341}.tl.run small:first-of-type,.tl.cal small:first-of-type{color:#ffd66b}.tl.new{border-style:dashed;border-color:#8fa3cf}.tl.wt{opacity:.5;border-style:dashed;cursor:not-allowed}.tl.off{opacity:.3;cursor:not-allowed}.tl.sel{background:#1b4a96;box-shadow:0 0 0 3px var(--gold2)}
+.hc{display:flex;align-items:stretch;gap:10px;margin-top:8px}.hc>i{align-self:center;font-style:normal;font-size:22px;color:#8fa3cf}.hcb{flex:1;background:#0b2250;border-radius:10px;padding:10px 14px;text-align:center;border:2px solid transparent}.hcb .op{font-size:12px;color:#aebce0}.hcb .op small{font-size:11px}.hcb .n{font-size:30px;font-weight:700}.hcb.p .n{color:#7ee2a8}.hcb.m .n{color:#ff9a9a}.hcb.c .n{color:var(--gold2)}.hcb[data-d]{cursor:pointer}.hcb.pick{border-color:var(--gold2)}
+.dethd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}.tbl{max-height:340px;overflow:auto}tr.tt td{font-weight:700;color:#0a2a6c}.chk.wn{background:rgba(217,179,65,.22)}.chk.wn i{background:#b8860b}
 .mst{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px;margin:14px 0 4px;max-width:760px}
 .mst .c{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(240,207,106,.28);border-radius:12px;padding:11px 14px;position:relative;overflow:hidden}
 .mst .c::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#d9b341}
@@ -485,32 +496,101 @@ function pickedMonth(id='mp'){const v=$('#'+id).value;if(v)CUR_MONTH=v+'-01';ret
 
 /* ---------- views ---------- */
 const VIEWS={};
+let MFY=null,MDET='joined';
 VIEWS.months=async()=>{
  const list=await call(P('months_list'));
- $('#main').innerHTML=`<div class="card"><h2>Payroll months</h2><div class="mhd noprint">${monthPicker()}
- ${can('attendance_enter')?'<button class="b g" id="op">'+bt('open','Open / sync month')+'</button>':''}<div class="mut2">Pick a month and open it. The roster builds itself from employees in service; nothing to approve.</div></div>
- <div id="mo" style="margin-top:6px"></div></div>
- <div class="card"><h2>All months</h2><table><tr><th>Month</th><th>Status</th><th>Entered up to</th><th>Calculated</th><th>Locked</th></tr>
- ${list.map(m=>`<tr><td><a href="#" data-m="${m.month}">${ym(m.month)}</a></td><td><span class="tag ${m.status==='Locked'?'ok':m.status==='Calculated'?'warn':''}">${m.status}</span></td><td>${m.entered_up_to||''}</td><td>${(m.calculated_at||'').slice(0,16).replace('T',' ')}</td><td>${(m.locked_at||'').slice(0,16).replace('T',' ')}</td></tr>`).join('')||'<tr><td colspan=5 class="mut">No month opened yet.</td></tr>'}</table></div>`;
- document.querySelectorAll('[data-m]').forEach(a=>a.onclick=e=>{e.preventDefault();CUR_MONTH=a.dataset.m;$('#mp').value=ym(CUR_MONTH);showMonth()});
- if($('#op'))$('#op').onclick=async()=>{const m=pickedMonth();await call(P('month_open',{p_month:m}),'Month opened / roster synced');showMonth()};
- $('#mp').onchange=()=>{pickedMonth();showMonth()};if(list.find(x=>x.month===CUR_MONTH))showMonth()};
-async function showMonth(){const m=pickedMonth();const {data,error}=await P('month_get',{p_month:m});if(error||!data){$('#mo').innerHTML='<div class="mut" style="margin-top:8px">This month is not opened yet. Press <b>Open / sync month</b>.</div>';return}
- const st=data.status;$('#mo').innerHTML=`<div class="mst"><div class="c"><small>Status</small><b class="${st==='Locked'?'good':st==='Calculated'?'warn':'mute'}">${st}</b></div><div class="c"><small>Roster</small><b>${data.roster}</b></div><div class="c"><small>Entered up to</small><b>${data.entered_up_to||'—'}</b></div><div class="c"><small>Re-opened</small><b>${data.reopen_count}×</b></div></div>
- ${data.late_adds.length?`<div class="sect">Late additions (${data.late_adds.length})</div><div class="mut">${data.late_adds.map(x=>esc(x.emp_id+' '+x.name)).join(', ')}</div>`:''}
- <div class="sect">By contractor</div><table><tr><th>Contractor</th><th class="r">Heads</th></tr>${data.by_contractor.map(c=>`<tr><td>${esc(c.name)}</td><td class="r">${c.heads}</td></tr>`).join('')}</table>
- <div class="row noprint" style="margin-top:12px">
- ${can('month_calculate')&&st!=='Locked'?'<button class="b" id="calc">'+bt('calc','Calculate')+'</button>':''}
- ${can('month_lock')&&st==='Calculated'?'<button class="b g" id="lock">'+bt('lock','Lock month')+'</button>':''}
- ${can('month_reopen')&&st==='Locked'?'<button class="b r" id="reo">'+bt('unlock','Re-open…')+'</button>':''}
- ${st!=='Locked'&&can('attendance_edit')?'<label>Entered up to<input type="date" id="eu"></label><button class="b l" id="eus">'+bt('check','Set')+'</button>':''}</div><div id="cr"></div>`;
- if($('#calc'))$('#calc').onclick=async()=>{const r=await call(P('month_calculate',{p_month:m}),'Calculated');
-  $('#cr').innerHTML=`<div class="kpi" style="margin-top:12px"><div>Employees<b>${r.employees}</b></div><div>Gross<b>${money(r.gross)}</b></div><div>Net<b>${money(r.net)}</b></div><div>PF<b>${money(r.pf)}</b></div><div>ESI<b>${money(r.esi)}</b></div></div>
-  ${r.no_attendance?`<div class="msg err">${r.no_attendance} employee(s) have no attendance.</div>`:''}${r.check_days?`<div class="msg err">${r.check_days} day(s) have only In or only Out – fix before locking.</div>`:''}
-  ${r.check_rate?`<div class="msg err">${r.check_rate} employee(s) with rate problems.</div>`:''}${r.pending_uan||r.pending_esi?`<div class="msg err">Pending IDs: UAN ${r.pending_uan}, ESI ${r.pending_esi} – kept out of PF/ESI files.</div>`:''}`;showMonth.skip=true};
- if($('#lock'))$('#lock').onclick=async()=>{if(!confirm('Lock '+ym(m)+'? Attendance and rates will be frozen.'))return;await call(P('month_lock',{p_month:m}),'Locked');showMonth()};
- if($('#reo'))$('#reo').onclick=async()=>{const r=prompt('Reason for re-opening (min 5 characters):');if(!r)return;await call(P('month_reopen',{p_month:m,p_reason:r}),'Re-opened');showMonth()};
- if($('#eus'))$('#eus').onclick=async()=>{if(!$('#eu').value)return;await call(P('month_set_entered_up_to',{p_month:m,p_date:$('#eu').value}),'Saved');showMonth()}}
+ const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const mkey=(y,mo)=>y+'-'+String(mo).padStart(2,'0')+'-01';
+ const by={};list.forEach(x=>by[x.month]=x);
+ const earliest=list.length?list.map(x=>x.month).sort()[0]:null;
+ const todayM=new Date().toISOString().slice(0,7)+'-01';
+ const prevOf=k=>{let y=Number(k.slice(0,4)),mo=Number(k.slice(5,7))-1;if(mo<1){mo=12;y--}return mkey(y,mo)};
+ const cm=CUR_MONTH||todayM;const cy=Number(cm.slice(0,4)),cmo=Number(cm.slice(5,7));
+ if(MFY==null)MFY=cmo>=4?cy:cy-1;
+ const fyNow=Number(todayM.slice(5,7))>=4?Number(todayM.slice(0,4)):Number(todayM.slice(0,4))-1;
+ // state of every tile
+ const state=k=>{const x=by[k];
+  if(!earliest||k<earliest)return {s:'off',t:'Before go-live',sub:'Disabled'};
+  if(x&&x.status==='Locked')return {s:'lk',t:'Locked',sub:'Frozen'};
+  if(k>earliest){const p=by[prevOf(k)];if(!p||p.status!=='Locked')return {s:'wt',t:'Waiting',sub:'for '+MN[Number(prevOf(k).slice(5,7))-1].slice(0,3)+' to be locked'}}
+  if(!x)return {s:'new',t:'Not opened',sub:'Click to open'};
+  return {s:x.status==='Calculated'?'cal':'run',t:x.status==='Calculated'?'Calculated':'Running',sub:x.status==='Calculated'?'Ready to lock':'Attendance in progress'}};
+ const tiles=()=>{let h='';for(let i=0;i<12;i++){const mo=((i+3)%12)+1,y=mo>=4?MFY:MFY+1,k=mkey(y,mo),st=state(k);
+  const lock=st.s==='lk'?'🔒 ':st.s==='off'?'⛔ ':'';
+  h+=`<button class="tl ${st.s}${k===cm?' sel':''}" data-k="${k}"${st.s==='off'?' disabled':''}><b>${MON3[mo-1]} ${y}</b><small>${lock}${st.t}</small><small class="s2">${st.sub}</small></button>`}return h};
+ let fys='';for(let y=2025;y<=Math.max(fyNow+1,2027);y++)fys+=`<button class="fy${y===MFY?' on':''}" data-fy="${y}">FY ${y}-${String(y+1).slice(2)}</button>`;
+ $('#main').innerHTML=`<div class="card"><h2>Payroll months</h2><div class="mut2 noprint" style="margin-bottom:8px">Choose the financial year, then the month. A month opens only after the previous month is calculated and locked.</div>
+  <div class="fyr noprint">${fys}</div><div class="tls noprint" id="tls">${tiles()}</div></div><div class="card" id="mo"></div>`;
+ document.querySelectorAll('.fy').forEach(b=>b.onclick=()=>{MFY=Number(b.dataset.fy);const mo=Number(cm.slice(5,7));const y=mo>=4?MFY:MFY+1;CUR_MONTH=mkey(y,mo);VIEWS.months()});
+ document.querySelectorAll('.tl').forEach(b=>b.onclick=()=>{CUR_MONTH=b.dataset.k;document.querySelectorAll('.tl').forEach(x=>x.classList.toggle('sel',x===b));showMonth(state(CUR_MONTH))});
+ showMonth(state(cm))};
+async function showMonth(tile){const m=CUR_MONTH;const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];const mname=MN[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
+ const fd=d=>{if(!d)return '';const x=new Date(String(d).slice(0,10)+'T00:00:00');return x.getDate()+' '+MON3[x.getMonth()]};
+ const fdy=d=>{if(!d)return '';const x=new Date(String(d).slice(0,10)+'T00:00:00');return x.getDate()+' '+MON3[x.getMonth()]+' '+x.getFullYear()};
+ const box=h=>{if($('#mo')&&CUR_MONTH===m)$('#mo').innerHTML=h};
+ if(tile.s==='off'){box(`<h2>${mname}</h2><div class="plain">This month is before the go-live month, so it is disabled.</div>`);return}
+ if(tile.s==='wt'){const pv=MN[(Number(m.slice(5,7))+10)%12]+' '+(Number(m.slice(5,7))===1?Number(m.slice(0,4))-1:m.slice(0,4));
+  box(`<h2>${mname}</h2><div class="plain">${mname} cannot be opened yet. <b>${pv}</b> must be calculated and locked first. Its closing head count becomes the opening head count of ${mname}.</div>`);return}
+ if(tile.s==='new'){box(`<h2>${mname}</h2><div class="plain">${mname} is <b>not opened</b> yet. Opening builds the roster from the previous month's closing head count.</div>
+  <div class="row noprint">${can('attendance_enter')?'<button class="b g big" id="op">'+bt('open','Open '+mname)+'</button>':'<span class="mut">Ask HR or the Manager to open this month.</span>'}</div>`);
+  if($('#op'))$('#op').onclick=async()=>{await call(P('month_open',{p_month:m}),mname+' opened');VIEWS.months()};return}
+ box('<div class="mut">Loading '+mname+'…</div>');
+ if(tile.s!=='lk'&&can('attendance_enter')){await P('month_open',{p_month:m})}   // keeps the roster live: new joiners are added automatically
+ const {data:o,error}=await P('month_overview',{p_month:m});
+ if(CUR_MONTH!==m)return;
+ if(error||!o){box(`<h2>${mname}</h2><div class="msg err">Could not load this month. ${esc(cleanErr(error&&error.message||''))}</div>`);return}
+ const st=o.status,ended=new Date(o.month_end+'T23:59:59')<new Date();
+ const cl=o.checks||{};
+ const banner=st==='Locked'?`<div class="plain">🔒 ${mname} is <b>locked</b>. Attendance and rates are frozen.</div>`
+  :st==='Calculated'?`<div class="plain">${mname} is <b>calculated</b>. Lock it when the checks below are clear.</div>`
+  :`<div class="plain">${mname} is <b>running</b>. The roster and checks below update by themselves; no Calculate is needed until you lock.</div>`;
+ const cnt=(k,lab,n,cls)=>`<div class="hcb ${cls||''}${MDET===k?' pick':''}" ${k?`data-d="${k}"`:''}><div class="op">${lab}</div><div class="n">${n}</div></div>`;
+ const rowsJ=o.joined_list||[],rowsR=o.relieved_list||[];
+ const cons=[...new Set(rowsJ.concat(rowsR).map(x=>x.contractor))].sort();
+ const nameDay=ended?fd(o.month_end):'today';
+ $('#mo').innerHTML=`<h2>${mname}</h2>${banner}
+ <div class="hc">${cnt('', 'Opening head count<br><small>as on 1 '+MON3[Number(m.slice(5,7))-1]+(o.has_previous?' (= previous month closing)':'')+'</small>',o.opening)}<i>+</i>${cnt('joined','Joined in month<br><small>click to see names</small>',o.joined,'p')}<i>−</i>${cnt('relieved','Relieved / made inactive<br><small>click to see names</small>',o.relieved,'m')}<i>=</i>${cnt('','Closing head count<br><small>'+(ended?'as on '+fd(o.month_end)+' · opens next month':'so far · final on '+fd(o.month_end))+'</small>',o.closing,'c')}</div>
+ <div class="mut" style="margin:6px 0 10px">Roster: <b>${o.roster}</b> employees${st==='Locked'?'':' · live: new joiners are added when approved'}.</div>
+ <div id="det"></div>
+ <details style="margin-top:12px" open><summary class="sect" style="cursor:pointer">By contractor</summary><table><tr><th>Contractor</th><th class="r">Opening</th><th class="r">+ Joined</th><th class="r">− Relieved</th><th class="r">Closing</th></tr>
+  ${o.by_contractor.map(c=>`<tr><td>${esc(c.name)}</td><td class="r">${c.opening}</td><td class="r">${c.joined}</td><td class="r">${c.relieved}</td><td class="r">${c.closing}</td></tr>`).join('')}
+  <tr class="tt"><td>Total</td><td class="r">${o.opening}</td><td class="r">${o.joined}</td><td class="r">${o.relieved}</td><td class="r">${o.closing}</td></tr></table></details>
+ <div class="sect" style="margin-top:14px">Live checks</div><div class="chkl">
+  <div class="chk ${cl.last_attendance&&cl.last_attendance>=o.month_end?'ok':'bad'}"><i>${cl.last_attendance&&cl.last_attendance>=o.month_end?'✓':'!'}</i>Attendance entered up to <b>${cl.last_attendance?fd(cl.last_attendance):'none'}</b>${cl.last_attendance&&cl.last_attendance<o.month_end?' - month ends '+fd(o.month_end):''}</div>
+  <div class="chk ${cl.no_mark_on_last_day?'wn':'ok'}"><i>${cl.no_mark_on_last_day?'!':'✓'}</i>${cl.no_mark_on_last_day?cl.no_mark_on_last_day+' of '+o.roster+' employees have no mark on '+fd(cl.last_attendance):'Every employee has a mark on '+fd(cl.last_attendance)}</div>
+  <div class="chk ${cl.check_days?'bad':'ok'}"><i>${cl.check_days?'!':'✓'}</i>${cl.check_days?cl.check_days+' day(s) have only In or only Out - fix before locking':'No day with only In or only Out'}</div>
+  <div class="chk ${o.has_previous?(o.previous_locked?'ok':'bad'):'ok'}"><i>${o.has_previous&&!o.previous_locked?'!':'✓'}</i>${o.has_previous?(o.previous_locked?'Previous month is locked':'Previous month is not locked'):'First month - no previous month'}</div></div>
+ <div class="row noprint" style="margin:12px 0 4px">
+  ${st!=='Locked'&&can('month_lock')?`<button class="b ${o.can_lock?'g big':'l big'}" id="lock"${o.can_lock?'':' disabled'}>${bt('lock','Lock '+mname)}</button>`:''}
+  <details class="more"><summary>More ▾</summary><div class="morebox">
+   ${st!=='Locked'&&can('month_calculate')?'<div><button class="b l" id="calc">'+bt('calc','Calculate (preview only)')+'</button><span class="mut"> Shows the totals without locking.</span></div>':''}
+   ${st!=='Locked'&&can('attendance_edit')?'<div><label>Attendance entered up to<input type="date" id="eu"></label><button class="b l" id="eus">'+bt('check','Set')+'</button></div>':''}
+   ${can('month_reopen')&&st==='Locked'?'<div><button class="b r" id="reo">'+bt('unlock','Re-open this month…')+'</button><span class="mut"> A reason is required.</span></div>':''}
+  </div></details></div>
+ ${st!=='Locked'&&!o.can_lock&&o.lock_blockers.length?`<div class="mut">Lock is available after: ${o.lock_blockers.map(esc).join(' · ')}.</div>`:'<div class="mut">Lock calculates and locks in one step. After locking, the next month opens with this month\'s closing head count.</div>'}
+ <div id="cr"></div>`;
+ // details table (joined / relieved)
+ const drawDet=()=>{const rel=MDET==='relieved';const src=rel?rowsR:rowsJ;if(!src.length){$('#det').innerHTML=`<div class="mut">${rel?'No one was relieved or made inactive':'No new joiners'} in ${mname}.</div>`;return}
+  const f=$('#dcon')?$('#dcon').value:'',q=($('#dq')?$('#dq').value:'').toLowerCase();
+  const rows=src.filter(x=>(!f||x.contractor===f)&&(!q||(x.emp_id+' '+x.name).toLowerCase().includes(q)));
+  $('#det').innerHTML=`<div class="dethd"><b>${rel?'Relieved / made inactive':'New employees joined'} in ${mname} (${rows.length})</b><span class="noprint"><select id="dcon"><option value="">All contractors</option>${cons.map(c=>`<option${c===f?' selected':''}>${esc(c)}</option>`).join('')}</select> <input id="dq" placeholder="Search ID / name" value="${esc(q)}"> <button class="b l" id="dx">${bt('down','Excel / CSV')}</button></span></div>
+  <div class="tbl"><table><tr><th>${rel?'Relieved on':'Joined on'}</th><th>Emp ID</th><th>Name</th><th>Contractor</th><th>Group</th><th>Gender</th>${rel?'<th>Joined on</th><th>Reason</th>':''}</tr>
+  ${rows.map(x=>`<tr><td>${fd(rel?x.relieving:x.doj)}</td><td>${esc(x.emp_id)}</td><td>${esc(x.name)}</td><td>${esc(x.contractor)}</td><td>${esc(x.grp)}</td><td>${esc(x.gender)}</td>${rel?`<td>${fdy(x.doj)}</td><td>${esc(x.reason||'')}</td>`:''}</tr>`).join('')}</table></div>`;
+  $('#dcon').onchange=drawDet;$('#dq').oninput=()=>{const p=$('#dq').selectionStart;drawDet();$('#dq').focus();$('#dq').setSelectionRange(p,p)};
+  $('#dx').onclick=()=>csv(rows.map(x=>rel?{'Relieved on':x.relieving,'Emp ID':x.emp_id,Name:x.name,Contractor:x.contractor,Group:x.grp,Gender:x.gender,'Joined on':x.doj,Reason:x.reason||''}:{'Joined on':x.doj,'Emp ID':x.emp_id,Name:x.name,Contractor:x.contractor,Group:x.grp,Gender:x.gender}),(rel?'Relieved_':'Joined_')+m.slice(0,7)+'.csv')};
+ if(MDET==='joined'&&!rowsJ.length&&rowsR.length)MDET='relieved';
+ drawDet();
+ document.querySelectorAll('.hcb[data-d]').forEach(b=>b.onclick=()=>{MDET=b.dataset.d;document.querySelectorAll('.hcb[data-d]').forEach(x=>x.classList.toggle('pick',x===b));drawDet()});
+ const line=(ok,txt)=>`<div class="chk ${ok?'ok':'bad'}"><i>${ok?'✓':'!'}</i>${txt}</div>`;
+ if($('#calc'))$('#calc').onclick=async()=>{const b=$('#calc');b.disabled=true;b.textContent='Calculating…';$('#cr').innerHTML='<div class="mut">Calculating the register for '+mname+'. This takes a few seconds.</div>';
+  try{const r=await call(P('month_calculate',{p_month:m}),'Calculated');
+   $('#cr').innerHTML=`<div class="sect" style="margin-top:12px">Calculation preview</div><div class="chkl">${line(!r.no_attendance,r.no_attendance?r.no_attendance+' employee(s) have no attendance':'Every employee has attendance')}${line(!r.check_rate,r.check_rate?r.check_rate+' employee(s) with rate problems':'No rate problems')}${line(!(r.pending_uan||r.pending_esi),(r.pending_uan||r.pending_esi)?'Pending IDs: UAN '+r.pending_uan+', ESI '+r.pending_esi+' (kept out of the PF / ESI files)':'No pending UAN / ESI')}</div>
+   <div class="kpi" style="margin-top:10px"><div>Employees<b>${r.employees}</b></div><div>Gross<b>${money(r.gross)}</b></div><div>Net<b>${money(r.net)}</b></div><div>PF<b>${money(r.pf)}</b></div><div>ESI<b>${money(r.esi)}</b></div></div>`;b.disabled=false;b.textContent='Calculate (preview only)'}
+  catch(_){$('#cr').innerHTML='<div class="msg err">Calculate did not finish. Try again; if it repeats, tell the administrator.</div>';b.disabled=false;b.textContent='Calculate (preview only)'}};
+ if($('#lock'))$('#lock').onclick=async()=>{if(!confirm('Lock '+mname+'? It is calculated and locked in one step. Attendance and rates will be frozen.'))return;const b=$('#lock');b.disabled=true;b.textContent='Calculating and locking…';
+  try{await call(P('month_lock_now',{p_month:m}),mname+' locked');VIEWS.months()}catch(_){b.disabled=false;b.innerHTML=bt('lock','Lock '+mname)}};
+ if($('#reo'))$('#reo').onclick=async()=>{const r=prompt('Reason for re-opening (min 5 characters):');if(!r)return;await call(P('month_reopen',{p_month:m,p_reason:r}),'Re-opened');VIEWS.months()};
+ if($('#eus'))$('#eus').onclick=async()=>{if(!$('#eu').value)return;await call(P('month_set_entered_up_to',{p_month:m,p_date:$('#eu').value}),'Saved');showMonth(tile)}}
 
 /* attendance: one day at a time + headcount */
 /* ---- typed time entry: 0900 -> 09:00 AM (24-hour digits; 1830 -> 06:30 PM) ---- */
