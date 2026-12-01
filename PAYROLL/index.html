@@ -2674,8 +2674,8 @@ VIEWS.holidays=async()=>{const d=await call(P('holidays_list',{p_year:HYEAR}));c
  const wd=s=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(s+'T00:00:00').getDay()];
  $('#main').innerHTML=`<div class="card"><h2>Holidays</h2><div class="row noprint"><label>Year<select id="hy">${yrs.map(y=>`<option ${y===HYEAR?'selected':''}>${y}</option>`).join('')}</select></label>
  ${ed?`<button class="b g" id="ha">${bt('plus','Add holiday')}</button><button class="b l" id="hc">${bt('dl','Copy from previous year')}</button>`:''}<span class="mut">${d.length} holiday(s) in ${HYEAR}. Only “Applicable” holidays are paid as NH/PH. The festival dates change every year, so review the list each January.</span></div>
- <div class="scroll" style="margin-top:10px"><table><tr><th>Date</th><th>Day</th><th>Name</th><th>Kind</th><th>Applicable</th>${ed?'<th>Actions</th>':''}</tr>
- ${d.map(h=>`<tr data-d="${h.holiday_date}"><td>${h.holiday_date}</td><td>${wd(h.holiday_date)}</td><td>${esc(h.name)}</td><td>${h.kind}</td><td><span class="tag ${h.applicable?'ok':'warn'}">${h.applicable?'Yes':'No'}</span></td>${ed?`<td>${ib('edit','Edit',`data-he="${h.holiday_date}"`)}${ib('trash','Delete',`data-hx="${h.holiday_date}"`,'d')}</td>`:''}</tr>`).join('')||`<tr><td colspan="6">No holidays entered for ${HYEAR}. Use “Add holiday” or “Copy from previous year”.</td></tr>`}</table></div></div>`;
+ <div class="scroll" style="margin-top:10px"><table><tr><th>Date</th><th>Day</th><th>Name</th><th>Kind</th><th>Applicable</th><th>Yes / No (employees)</th>${ed?'<th>Actions</th>':''}</tr>
+ ${d.map(h=>`<tr data-d="${h.holiday_date}"><td>${h.holiday_date}</td><td>${wd(h.holiday_date)}</td><td>${esc(h.name)}</td><td>${h.kind}</td><td><span class="tag ${h.applicable?'ok':'warn'}">${h.applicable?'Yes':'No'}</span></td><td>${h.n_yes!=null?`<span class="tag ok">${h.n_yes} Yes</span> <span class="tag ${h.n_no?'warn':''}">${h.n_no} No</span>${h.custom?' <span class="tag">Custom</span>':''}`:''}</td>${ed?`<td>${ib('users','Select employees',`data-hs="${h.holiday_date}"`)}${ib('edit','Edit',`data-he="${h.holiday_date}"`)}${ib('trash','Delete',`data-hx="${h.holiday_date}"`,'d')}</td>`:''}</tr>`).join('')||`<tr><td colspan="7">No holidays entered for ${HYEAR}. Use “Add holiday” or “Copy from previous year”.</td></tr>`}</table></div></div>`;
  $('#hy').onchange=e=>{HYEAR=Number(e.target.value);VIEWS.holidays()};
  const form=(h)=>{const m=modal(`<h2>${h?'Edit':'Add'} holiday</h2><div class="fg"><label>Date<input type="date" id="f_d" value="${h?h.holiday_date:''}"></label><label>Name<input id="f_n" value="${esc(h?h.name:'')}"></label>
   <label>Kind<select id="f_k"><option ${h&&h.kind==='National'?'selected':''}>National</option><option ${h&&h.kind==='Festival'?'selected':''}>Festival</option></select></label>
@@ -2685,6 +2685,45 @@ VIEWS.holidays=async()=>{const d=await call(P('holidays_list',{p_year:HYEAR}));c
   m.querySelector('#f_ok').onclick=async()=>{const dt=m.querySelector('#f_d').value,nm=m.querySelector('#f_n').value.trim();if(!dt||!nm)return toast('Date and name are required',true);
    if(h&&h.holiday_date!==dt)await call(P('holiday_delete',{p_date:h.holiday_date}));
    await call(P('holiday_save',{p_date:dt,p_name:nm,p_kind:m.querySelector('#f_k').value,p_applicable:m.querySelector('#f_a').value==='true'}),'Saved');m.remove();HYEAR=Number(dt.slice(0,4));VIEWS.holidays()}};
+
+ const BN=['','Under 2 yrs','2 to 5 yrs','5 to 10 yrs','10 yrs above'],bnd=x=>x<2?1:x<5?2:x<10?3:4;
+ const elig=async(dt)=>{const r=await P('holiday_emp_list',{p_date:dt});if(r.error){toast(cleanErr(r.error.message),true);return}
+  const H=r.data.holiday,ROWS=r.data.rows;let sel=new Set(ROWS.filter(x=>x.applicable).map(x=>x.emp_id));
+  const F={c:new Set(),p:new Set(),b:new Set(),lf:'',lt:'',q:''};
+  const cons=[...new Set(ROWS.map(x=>x.contractor))].sort();
+  const fl=()=>ROWS.filter(x=>(!F.c.size||F.c.has(x.contractor))&&(!F.p.size||F.p.has(x.pay_type))&&(!F.b.size||F.b.has(bnd(Number(x.experience))))&&(F.lf===''||x.leave_days>=Number(F.lf))&&(F.lt===''||x.leave_days<=Number(F.lt))&&(!F.q||(x.emp_id+' '+x.name).toLowerCase().includes(F.q)));
+  const chip=(k,v,l)=>`<span class="tag ${F[k].has(v)?'ok':''}" data-ch="${k}" data-v="${esc(String(v))}" style="cursor:pointer;margin:0 4px 4px 0">${esc(l)}</span>`;
+  const old=document.querySelector('.modal.elg');if(old)old.remove();
+  const m=modal(`<style>.elgbox{width:90vw!important;max-width:90vw!important;max-height:90vh!important;overflow:auto}</style><div id="eb"></div>`);m.classList.add('elg');m.firstElementChild.classList.add('elgbox');
+  const sumTbl=()=>{const g={};ROWS.forEach(x=>{const o=g[x.contractor]||(g[x.contractor]={t:0,y:0});o.t++;if(sel.has(x.emp_id))o.y++});const ks=Object.keys(g).sort();let T=0,Y=0;ks.forEach(k=>{T+=g[k].t;Y+=g[k].y});return {ks,g,T,Y}};
+  const draw=()=>{const f=fl(),S=sumTbl(),keep=m.querySelector('#eq');const hadFocus=keep&&document.activeElement===keep;
+   m.querySelector('#eb').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(H.name)} <small style="font-weight:400">${H.holiday_date} - ${wd(H.holiday_date)} - ${esc(H.kind)}</small></h2><div class="mut">Choose who gets this holiday as a paid day (Yes). Everyone else becomes No. Holiday's own flag: ${H.applicable?'Applicable':'Not applicable'}. Nothing is saved until you press Save.</div></div><button class="b" id="ex">Close</button></div>
+   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:10px 0">
+    <div><div class="mut">Contractor</div>${cons.map(c=>chip('c',c,c)).join('')}</div>
+    <div><div class="mut">Pay type</div>${['Daily','Monthly'].map(c=>chip('p',c,c)).join('')}</div>
+    <div><div class="mut">Experience (as on holiday)</div>${[1,2,3,4].map(c=>chip('b',c,BN[c])).join('')}</div>
+    <div><div class="mut">Total leave days taken in ${H.holiday_date.slice(0,4)}</div><div class="row" style="gap:6px"><input id="lf" type="number" min="0" placeholder="From" value="${F.lf}" style="width:80px"><input id="lt" type="number" min="0" placeholder="To" value="${F.lt}" style="width:80px"></div></div></div>
+   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="eq" placeholder="Search employee ID or name" value="${esc(F.q)}" style="min-width:200px"><button class="b g" id="b1">Filtered = Yes, all others = No</button><button class="b l" id="b2">Add filtered as Yes</button><button class="b l" id="b3">Filtered = No</button><button class="b l" id="b4">Clear filters</button><span class="mut">${f.length} shown - <b>${S.Y} Yes</b> - <b>${S.T-S.Y} No</b></span></div>
+   <div class="scroll" style="max-height:30vh;margin-top:8px"><table><tr><th><input type="checkbox" id="ea" ${f.length&&f.every(x=>sel.has(x.emp_id))?'checked':''}> Yes</th><th>ID</th><th>Name</th><th>Contractor</th><th>Pay type</th><th>Experience</th><th>Leave days</th><th>Holiday</th></tr>
+   ${f.map(x=>`<tr><td><input type="checkbox" data-e="${esc(x.emp_id)}" ${sel.has(x.emp_id)?'checked':''}></td><td>${esc(x.emp_id)}</td><td>${esc(x.name)}</td><td>${esc(x.contractor)}</td><td>${esc(x.pay_type)}</td><td>${Number(x.experience).toFixed(1)} yrs</td><td>${x.leave_days}</td><td><span class="tag ${sel.has(x.emp_id)?'ok':'warn'}">${sel.has(x.emp_id)?'Yes':'No'}</span></td></tr>`).join('')||'<tr><td colspan="8" class="mut">No employee matches the filters.</td></tr>'}</table></div>
+   <div class="sect" style="margin-top:12px">Contractor-wise Yes / No for ${esc(H.name)} (as selected)</div>
+   <table class="rvt"><tr><th style="text-align:left">Contractor</th><th>Total</th><th>Yes</th><th>No</th></tr>${S.ks.map(k=>`<tr><td style="text-align:left">${esc(k)}</td><td>${S.g[k].t}</td><td>${S.g[k].y}</td><td>${S.g[k].t-S.g[k].y}</td></tr>`).join('')}<tr style="font-weight:700"><td style="text-align:left">All</td><td>${S.T}</td><td>${S.Y}</td><td>${S.T-S.Y}</td></tr></table>
+   <div class="row" style="margin-top:12px;gap:8px"><button class="b g" id="sv2">${bt('save','Save')}</button><button class="b l" id="rs2">Reset to holiday default</button><button class="b l" id="dl2">${bt('down','Excel / CSV')}</button></div>`;
+   const $m=q=>m.querySelector(q);
+   m.querySelectorAll('[data-ch]').forEach(c=>c.onclick=()=>{const k=c.dataset.ch,v=k==='b'?Number(c.dataset.v):c.dataset.v;F[k].has(v)?F[k].delete(v):F[k].add(v);draw()});
+   $m('#lf').onchange=e=>{F.lf=e.target.value;draw()};$m('#lt').onchange=e=>{F.lt=e.target.value;draw()};
+   $m('#eq').oninput=e=>{F.q=e.target.value.trim().toLowerCase();const p=e.target.selectionStart;draw();const q=$m('#eq');q.focus();q.setSelectionRange(p,p)};
+   $m('#b1').onclick=()=>{sel=new Set(f.map(x=>x.emp_id));draw()};$m('#b2').onclick=()=>{f.forEach(x=>sel.add(x.emp_id));draw()};$m('#b3').onclick=()=>{f.forEach(x=>sel.delete(x.emp_id));draw()};
+   $m('#b4').onclick=()=>{F.c.clear();F.p.clear();F.b.clear();F.lf=F.lt=F.q='';draw()};
+   $m('#ea').onchange=e=>{f.forEach(x=>e.target.checked?sel.add(x.emp_id):sel.delete(x.emp_id));draw()};
+   m.querySelectorAll('[data-e]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.e):sel.delete(c.dataset.e);draw()});
+   $m('#ex').onclick=()=>m.remove();
+   $m('#sv2').onclick=async()=>{if(!confirm('Save Yes / No for '+H.name+'? Calculated months containing this date will need to be calculated again.'))return;
+    await call(P('holiday_emp_save',{p_date:dt,p_rows:ROWS.map(x=>({emp_id:x.emp_id,applicable:sel.has(x.emp_id)}))}),'Saved');m.remove();VIEWS.holidays();setTimeout(()=>elig(dt),400)};
+   $m('#rs2').onclick=async()=>{if(!confirm('Remove all employee choices for '+H.name+'? Everyone will follow the holiday\'s own flag again.'))return;await call(P('holiday_emp_reset',{p_date:dt}),'Reset');m.remove();VIEWS.holidays()};
+   $m('#dl2').onclick=()=>csv(S.ks.map(k=>({Holiday:H.name,Date:H.holiday_date,Contractor:k,Total:S.g[k].t,Yes:S.g[k].y,No:S.g[k].t-S.g[k].y})).concat([{Holiday:H.name,Date:H.holiday_date,Contractor:'All',Total:S.T,Yes:S.Y,No:S.T-S.Y}]),'Holiday_'+H.holiday_date+'_Yes_No.csv')};
+  draw()};
+ document.querySelectorAll('[data-hs]').forEach(b=>b.onclick=()=>elig(b.dataset.hs));
  if($('#ha'))$('#ha').onclick=()=>form(null);
  document.querySelectorAll('[data-he]').forEach(b=>b.onclick=()=>form(d.find(x=>x.holiday_date===b.dataset.he)));
  document.querySelectorAll('[data-hx]').forEach(b=>b.onclick=async()=>{const h=d.find(x=>x.holiday_date===b.dataset.hx);if(!confirm('Delete '+h.name+' ('+h.holiday_date+')? Months containing this date will be recalculated.'))return;await call(P('holiday_delete',{p_date:h.holiday_date}),'Deleted');VIEWS.holidays()});
