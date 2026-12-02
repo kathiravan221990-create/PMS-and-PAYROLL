@@ -52,6 +52,8 @@ tr.par{cursor:pointer}tr.par:hover td{background:#17418a}.tg{display:inline-bloc
 .leg{display:flex;gap:16px;font-size:12px;margin:8px 0}.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--gold);color:#000;padding:9px 18px;border-radius:9px;font-weight:700;display:none;z-index:50}
 tr.par2{cursor:pointer}tr.par2:hover td{background:#ffec9c}tr.sub2 td{background:#ffe99a;color:#000;font-size:12.5px;border-top:1px solid #e0cc7a}tr.sub2 td:first-child{padding-left:56px;font-weight:600}header{padding-right:76px!important}
+.mcal{display:inline-block}.mcb{display:inline-flex;align-items:center;gap:8px;font:inherit;padding:7px 11px;border:1px solid #8fb0da;border-radius:10px;background:#e4eefb;color:#000;cursor:pointer;min-width:118px;justify-content:space-between}.mcb:hover{border-color:#d4af37}
+#mcpop{position:fixed;z-index:99999;width:230px;background:#0f2a5a;border:1px solid #d4af37;border-radius:14px;padding:10px;box-shadow:0 14px 40px rgba(0,0,0,.45)}#mcpop .mch{display:flex;align-items:center;justify-content:space-between;color:#f5d97a;margin-bottom:8px}#mcpop .mch b{font-size:15px}#mcpop button{font:inherit;cursor:pointer;border:1px solid #3a5a96;background:#1b3a73;color:#fff;border-radius:9px;padding:7px 0}#mcpop .mch button{width:32px;padding:3px 0;font-size:18px}#mcpop .mcg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#mcpop .mcg button:hover{border-color:#d4af37}#mcpop .mcg button.on{background:#d4af37;color:#1a1a1a;border-color:#d4af37;font-weight:700}#mcpop .mcg button.now:not(.on){border-color:#f5d97a}#mcpop .mcf{margin-top:8px;text-align:center}#mcpop .mcf button{padding:5px 14px;font-size:12px}tr.hlm td{outline:2px solid #d4af37;outline-offset:-2px}
 </style></head><body>
 <div id="root"><div class="big">Loading MANDAYS…</div></div><div id="toast"></div>
 <script>
@@ -65,6 +67,22 @@ const sb=supabase.createClient(SB_URL,SB_KEY);
 const $=s=>document.querySelector(s), esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>n==null||isNaN(n)?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:1,minimumFractionDigits:0});
 const MN=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+const MON3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function monthSel(id,cur){const c=String(cur).slice(0,7);const lab=v=>MON3[Number(v.slice(5,7))-1]+' '+v.slice(0,4);return `<span class="mcal"><input type="hidden" id="${id}" value="${c}"><button type="button" class="mcb" data-for="${id}">${lab(c)}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button></span>`}
+(function(){const pop=()=>document.getElementById('mcpop');const close=()=>{const p=pop();if(p)p.remove()};const nowv=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')};
+ document.addEventListener('click',ev=>{const t=ev.target;const btn=t.closest&&t.closest('.mcb');
+  if(btn){const had=pop()&&pop().dataset.for===btn.dataset.for;close();if(had)return;const inp=document.getElementById(btn.dataset.for);let yr=Number((inp.value||nowv()).slice(0,4));
+   const p=document.createElement('div');p.id='mcpop';p.dataset.for=btn.dataset.for;document.body.appendChild(p);
+   const draw=()=>{const cur=inp.value;let h=`<div class="mch"><button type="button" data-y="-1">‹</button><b>${yr}</b><button type="button" data-y="1">›</button></div><div class="mcg">`;
+    for(let m=1;m<=12;m++){const v=yr+'-'+String(m).padStart(2,'0');h+=`<button type="button" data-m="${v}" class="${v===cur?'on':''}${v===nowv()?' now':''}">${MON3[m-1]}</button>`}
+    h+=`</div><div class="mcf"><button type="button" data-m="${nowv()}">This month</button></div>`;p.innerHTML=h};draw();
+   const r=btn.getBoundingClientRect();p.style.left=Math.max(6,Math.min(r.left,innerWidth-236))+'px';p.style.top=(r.bottom+6)+'px';
+   p.onclick=e=>{e.stopPropagation();const y=e.target.closest('[data-y]'),m=e.target.closest('[data-m]');
+    if(y){yr+=Number(y.dataset.y);draw()}
+    else if(m){const v=m.dataset.m;if(inp.value!==v){inp.value=v;btn.firstChild.nodeValue=MON3[Number(v.slice(5,7))-1]+' '+v.slice(0,4);inp.dispatchEvent(new Event('change',{bubbles:true}))}close()}};
+   return}
+  if(pop()&&!pop().contains(t))close()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})})();
 const fyl=y=>y+'-'+String((y+1)%100).padStart(2,'0');
 const now=new Date();const curFY=now.getMonth()>=3?now.getFullYear():now.getFullYear()-1;
 const mkey=(fy,i)=>{const m=(i+3)%12,y=i<9?fy:fy+1;return y+'-'+String(m+1).padStart(2,'0')+'-01'};
@@ -73,6 +91,7 @@ const emsg=e=>{const m=(e&&e.message)||String(e);for(const k in ERR)if(m.indexOf
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>e.style.display='none',2600)}
 const API=(fn,a)=>sb.schema('payroll_api').rpc(fn,a||{}).then(r=>{if(r.error)throw r.error;return r.data});
 const D={};
+let pickMon=null;const selMon=fy=>{const a=mkey(fy,0).slice(0,7),z=mkey(fy,11).slice(0,7);if(pickMon&&pickMon>=a&&pickMon<=z)return pickMon;const n=new Date(),c=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');return(c>=a&&c<=z)?c:a};
 let me=null,mode='lite',tab='day',selFY=curFY,dayMonth=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0'),openSet=new Set();
 let cmp={kind:'quarter',a:null,b:null};
 
@@ -102,7 +121,7 @@ async function render(){try{
 }catch(e){paint(`<div class="err">${esc(emsg(e))}</div>`)}}
 
 async function vDay(){
-  paint(`<div class="bar"><label class="f">Month<input type="month" id="dm" value="${dayMonth}"></label></div><div class="card" id="dc">Loading…</div>`);
+  paint(`<div class="bar"><label class="f">Month ${monthSel('dm',dayMonth)}</label></div><div class="card" id="dc">Loading…</div>`);
   $('#dm').onchange=e=>{if(e.target.value){dayMonth=e.target.value;vDay()}};
   const all=await API('mandays_day',{p_month:dayMonth+'-01',p_mode:mode});const rows=(all||[]).filter(r=>r.work_date),comp=(all||[]).filter(r=>!r.work_date);
   if(!rows.length){$('#dc').innerHTML='<div class="mut">No Payroll attendance for this month yet. Month wise shows Excel history and planned figures.</div>';return}
@@ -245,13 +264,14 @@ async function vPeriods(kind){
     if(!A.any&&kind==='month')aCell=`<span class="pill">Planned</span> <input class="pl" data-m="${mkey(selFY,d.idx[0])}" placeholder="mandays"> <button class="b l" data-save="${mkey(selFY,d.idx[0])}">Save</button>`;
     else aCell=fmt(A.tot)+(A.plan?' <span class="pill">Planned</span>':'');
     const planRow=A.plan&&kind==='month'?` <button class="b l" data-clr="${mkey(selFY,d.idx[0])}">Clear</button>`:'';
-    body+=`<tr class="${canX?'par':''}" data-k="${kind+d.k}"><td><span class="tg">${canX?(open?'▾':'▸'):''}</span>${esc(d.label)}${PT}</td><td>${aCell}${A.lo?LOP:''}${planRow}</td><td>${fmt(B.tot)}${B.lo?LOP:''}${PT?'':''}</td>${diffCells(A.tot,B.tot)}</tr>`;
+    body+=`<tr class="${canX?'par':''}${kind==='month'&&mkey(selFY,d.idx[0]).slice(0,7)===selMon(selFY)?' hlm':''}" data-k="${kind+d.k}"><td><span class="tg">${canX?(open?'▾':'▸'):''}</span>${esc(d.label)}${PT}</td><td>${aCell}${A.lo?LOP:''}${planRow}</td><td>${fmt(B.tot)}${B.lo?LOP:''}${PT?'':''}</td>${diffCells(A.tot,B.tot)}</tr>`;
     if(open&&canX){[...new Set([...Object.keys(A.by),...Object.keys(B.by)])].sort().forEach(c=>{const a=A.by[c]||0,b=B.split?(B.by[c]||0):null;body+=conRows(kind+d.k,c,a,b,A,B)})}});
-  paint(`<div class="bar"><label class="f">Financial year<select id="fy">${fyOpts.map(y=>`<option value="${y}" ${y===selFY?'selected':''}>${fyl(y)}</option>`).join('')}</select></label><span class="mut">Compared with ${fyl(selFY-1)}</span></div>
+  paint(`<div class="bar">${kind==='month'?`<label class="f">Month ${monthSel('fym',selMon(selFY))}</label><span class="mut">Financial year ${fyl(selFY)}</span>`:`<label class="f">Financial year<select id="fy">${fyOpts.map(y=>`<option value="${y}" ${y===selFY?'selected':''}>${fyl(y)}</option>`).join('')}</select></label>`}<span class="mut">Compared with ${fyl(selFY-1)}</span></div>
   <div class="card"><table><tr><th>${kind==='month'?'Month':'Quarter'}</th><th>FY ${fyl(selFY)}</th><th>FY ${fyl(selFY-1)}</th><th>Difference</th><th>%</th></tr>${body}
   <tr class="tot"><td>Total (months with data in both years)</td><td>${fmt(anyA?tA:null)}</td><td>${fmt(anyB?tB:null)}</td>${diffCells(anyA?tA:null,anyB?tB:null)}</tr></table>
   <div class="note">Click a row to see contractors. Up to Oct 2026 from the Excel history; from Nov 2026 live from Payroll. Months with no data are Planned: enter expected mandays, replaced by real Payroll data once it arrives. FY 2025-26 has monthly totals only (no contractor split).${mode==='ultra'?LONOTE:''}</div></div>`);
-  $('#fy').onchange=e=>{selFY=+e.target.value;vPeriods(kind)};
+  if($('#fy'))$('#fy').onchange=e=>{selFY=+e.target.value;vPeriods(kind)};
+  if($('#fym')){$('#fym').onchange=e=>{const v=e.target.value,y=+v.slice(0,4),m=+v.slice(5,7),f=m>=4?y:y-1;if(f<2025||f>curFY+1){toast('No MANDAYS data for that year');vPeriods(kind);return}selFY=f;pickMon=v;vPeriods(kind)};const h=document.querySelector('tr.hlm');if(h&&h.scrollIntoView)h.scrollIntoView({block:'nearest'})}
   document.querySelectorAll('tr.par').forEach(r=>r.onclick=()=>{const k=r.dataset.k;openSet.has(k)?openSet.delete(k):openSet.add(k);vPeriods(kind)});wire2(()=>vPeriods(kind));
   document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{const m=b.dataset.save,v=parseFloat(document.querySelector('input[data-m="'+m+'"]').value);if(!(v>=0))return toast('Enter a number');
     try{await API('mandays_plan_save',{p_month:m,p_mandays:v});for(const k in D)delete D[k];toast('Planned figure saved');vPeriods(kind)}catch(e){toast(emsg(e))}});
