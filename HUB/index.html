@@ -693,7 +693,7 @@ function buildTiles(){ipBtnSync();
  adminTiles().forEach(p=>{const t=document.createElement('button');t.className='tile';t.innerHTML='<div class="tile-icon"><img class="tile-icon-img" src="'+IMG[p.id]+'" alt=""></div><h3>'+esc(p.title)+'</h3><p>'+esc(p.subtitle)+'</p><div class="tile-go">Open →</div>';t.onclick=p.fn;grid.appendChild(t)});
  if(!grid.children.length){const e=document.createElement('p');e.textContent='No portal is assigned to your login yet. Ask the Administrator.';e.style.opacity='.7';grid.appendChild(e)}}
 function openPortal(p){
- if(!(isAdmin()||isMgr())&&!role(p.role)){toast('No role added for '+linkOf(p).title+'. Ask the Administrator to add your role in Users & Roles.');return}
+ if(!(isAdmin()||isMgr())&&!role(p.role)&&!(p.id==='mandays'&&myDept()==='HR')){toast('No role added for '+linkOf(p).title+'. Ask the Administrator to add your role in Users & Roles.');return}
  const url=linkOf(p).url;
  if(!url)return toast('Link not set yet - the Administrator can add it in Portal Links');
  runLoading('Welcome To '+linkOf(p).title,'Loading',700,()=>{
