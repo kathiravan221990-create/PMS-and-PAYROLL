@@ -693,11 +693,12 @@ VIEWS.attendance=async()=>{
     const tr=days.map(({i,wd,z})=>{const dstr=m.slice(0,8)+String(i).padStart(2,'0');return `<tr class="${RC[z.code]||''}${dstr===d?' hl':''}" data-md="${dstr}" style="cursor:pointer"><td>${String(i).padStart(2,'0')} ${MON3[mo-1]}</td><td>${wd}</td><td>${z.in?tmFmt(z.in):'-'}</td><td>${z.out?tmFmt(z.out):'-'}</td><td>${z.code?`<span class="ac ac-${z.code.replace(/[^A-Za-z]/g,'')}" title="${esc(ACN[z.code]||z.code)}${z.manual?' (manual)':''}">${z.code}${z.manual?' •':''}</span>`:''}</td><td>${z.ot?`<span class="ac ac-OT">${z.ot}</span>`:''}</td><td style="text-align:left">${esc(z.reason||'')}</td></tr>`}).join('');
     const box=document.createElement('div');box.id='mv';box.className='card';box.style.marginTop='14px';
     box.innerHTML=`<style>#mv .scroll{max-height:none!important;overflow:visible!important}#mv table{width:100%}#mv tr.abs td{background:#fdecee!important}#mv tr.offr td{background:#eef2f9!important}#mv tr.holr td{background:#f1e9fd!important}#mv tr.hl td{outline:2px solid #d4af37;outline-offset:-2px}#mv td,#mv th{text-align:center}.mvt{display:inline-block;background:#0f2d63;border:1px solid #3a5a96;border-radius:12px;padding:5px 12px;margin:4px 8px 0 0;font-size:12.5px;color:#e8efff}.mvt b{color:#f5d97a;font-size:15px;margin-left:6px}</style>
-     <div class="row noprint" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Month view - ${esc(one.emp_id)} ${esc(one.name)} <span class="mut" style="font-weight:400">${nm(mdt,{month:'long',year:'numeric'})}</span></h2><span><button class="b l" id="mvp">&#9664; Previous month</button> <button class="b l" id="mvn">Next month &#9654;</button> <button class="b l" id="mvx">${bt('down','Excel')}</button> <button class="b l" id="mvr">${bt('print','Print')}</button></span></div>
+     <div class="row noprint" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Month view - ${esc(one.emp_id)} ${esc(one.name)} <span class="mut" style="font-weight:400">${nm(mdt,{month:'long',year:'numeric'})}</span></h2><span><button class="b l" id="mvp">&#9664; Previous month</button> <button class="b l" id="mvn">Next month &#9654;</button> <button class="b" id="mvs" title="Recalculate this month and open the salary slip for this employee">${bt('print','Salary slip')}</button> <button class="b l" id="mvx">${bt('down','Excel')}</button> <button class="b l" id="mvr">${bt('print','Print')}</button></span></div>
      <div class="mut" style="margin:6px 0">Every date of the month for this employee. Click a date to open that day above. A dot (&bull;) after a code means it was entered manually.</div>
      <div class="scroll"><table><tr><th>Date</th><th>Day</th><th>In</th><th>Out</th><th>Code</th><th>OT hrs</th><th>Reason / note</th></tr>${tr}</table></div><div>${tot}</div>`;
     mvh.parentNode.insertBefore(box,mvh.nextSibling);
     const goM=k=>{const dt=new Date(y,mo-1+k,1);const nd=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-01';$('#ad').value=nd;$('#ad').dispatchEvent(new Event('change'))};
+    $('#mvs').onclick=()=>{if(!can('reports'))return toast('No permission for salary slips',true);const lk=(DATA.r.month?.status)==='Locked';slipLive(one.emp_id,m,c==='all'?'':c,!lk&&can('month_calculate'))};
     $('#mvp').onclick=()=>goM(-1);$('#mvn').onclick=()=>goM(1);
     box.querySelector('tbody').onclick=ev=>{const r=ev.target.closest('tr[data-md]');if(!r)return;$('#ad').value=r.dataset.md;window._ad=r.dataset.md;loadDay(true);loadHC();window.scrollTo({top:0,behavior:'smooth'})};
     $('#mvx').onclick=()=>csv(days.map(({i,wd,z})=>({Date:m.slice(0,8)+String(i).padStart(2,'0'),Day:wd,In:z.in?tmFmt(z.in):'',Out:z.out?tmFmt(z.out):'',Code:z.code||'','OT hrs':z.ot||'',Reason:z.reason||''})),'Attendance_'+one.emp_id+'_'+m.slice(0,7)+'.csv');
@@ -2548,6 +2549,23 @@ VIEWS.slip=async()=>{await reportShell('Salary slip');$('#rx').remove();let rows
 function slipPrint(list){const w=window.open('','_blank');if(!w)return toast('Please allow pop-ups to print',true);w.document.write(`<html><head><title>Salary slips</title><style>@page{size:A4;margin:8mm}${SLIPCSS}.topbar{padding-right:76px!important}
 </style></head><body>${list.join('')}</body></html>`);w.document.close();w.focus();setTimeout(()=>w.print(),500)}
 
+/* live salary slip for one employee (opened from the Daily Attendance month view): recalculates the month first, then shows the slip */
+async function slipLive(empId,monthStr,conId,recalc){const m=monthStart(monthStr);CUR_MONTH=m;
+ const run=async(rc)=>{let note='';
+  if(rc){try{await call(P('month_calculate',{p_month:m}))}catch(_){note='Could not recalculate (month may be locked). Showing the last calculated figures.'}}
+  const r=await call(P('register_get',{p_month:m,p_contractor:conId?Number(conId):null}));const x=(r.rows||[]).find(z=>z.emp_id===empId);
+  if(!x)return {err:'No salary figures for '+empId+' in this month yet. Press Calculate in Months first.'};
+  const cl=await call(P('contractors_list'));const cn=Object.fromEntries(cl.map(z=>[z.id,z.name]));
+  const eg=await call(P('employee_get',{p_emp:empId}));const sdr=await P('slip_days',{p_month:m,p_emp:empId});
+  return {html:slipHtml(Object.assign({status:r.status},x),eg.employee,cn[x.contractor_id]||'',new Date(m).toLocaleDateString('en-GB',{month:'long',year:'numeric'}),eg.rates,sdr.data),note,status:r.status}};
+ const first=await run(recalc);if(first.err)return toast(first.err,true);
+ const mo=modal(`<div id="slx"></div>`);
+ const paint=out=>{mo.querySelector('#slx').innerHTML=`<style>${SLIPCSS}.doc{page-break-after:auto}.modal>div{width:80vw!important;max-width:80vw!important;max-height:84vh!important;padding:14px!important}.doc td,.doc th{font-size:15px!important;padding:6px 8px!important}.doc .ttl{font-size:30px!important}.doc .net{font-size:28px!important}.doc .bnd{font-size:14px!important}.doc .rem,.doc .note,.doc .sign{font-size:13px!important}.doc{background:#fff!important;color:#000!important}.modal>div{overflow-x:hidden!important}.doc th{position:static!important}.doc .rem{color:#000!important;-webkit-text-fill-color:#000!important}.doc .sdc{color:#000!important;pointer-events:none;text-decoration:none}.doc .note{color:#667085!important}.doc .sign,.doc .sign div{color:#183153!important}</style>
+  <div class="mut" style="margin-bottom:6px">Live check - figures were recalculated just now from the attendance saved for this month. ${out.status?'Month status: <b>'+esc(out.status)+'</b>. ':''}${esc(out.note||'')}</div>${out.html}
+  <div class="row" style="margin-top:10px"><button class="b g" id="slp">${bt('print','Print / Save as PDF')}</button><button class="b l" id="slr" style="color:#0b2a5e;border-color:#0b2a5e">${bt('search','Recalculate and refresh')}</button><button class="b l" id="slc" style="color:#0b2a5e;border-color:#0b2a5e">${bt('x','Close')}</button></div>`;
+  mo.querySelector('#slc').onclick=()=>mo.remove();mo.querySelector('#slp').onclick=()=>slipPrint([out.html]);
+  mo.querySelector('#slr').onclick=async()=>{const o=await run(true);if(o.err)return toast(o.err,true);paint(o);toast('Slip refreshed')}};
+ paint(first)}
 /* ===== salary card (default daily rates by Contractor + Group + Gender; used only for NEW daily-wage employees) ===== */
 /* ===== Salary Structure: experience-band comparison, planning only (no revision is made from this page) ===== */
 VIEWS.structure=async()=>{
