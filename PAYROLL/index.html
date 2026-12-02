@@ -2814,10 +2814,12 @@ const stCalc=(r,c)=>{
   if(x.error){STC[r.row_id]={err:1}}else{const T=x.data.terms,RR=x.data.rules;STC[r.row_id]={van:Number(T.van_man_day_rate)||0,st:{epfE:Number(RR.pf_employee_rate),esiE:Number(RR.esi_employee_rate),epfR:Number(T.epf_rate),esiR:Number(T.esic_rate),gst:Number(T.gst_rate),smode:T.service_mode||'none',srate:Number(T.service_rate)||0,days:30,oth:r.grp==='Migrant'?4:r.grp==='Non Migrant'?1:0,grp:r.grp,hrs,mult}}}
   if(!quiet)draw()};
  const loadAll=async()=>{const fc=$('#scf').value,fg=$('#scg').value;const V=all.filter(r=>(!fc||r.contractor===fc)&&(!fg||r.grp===fg));VIS=V;await Promise.all(V.filter(r=>!STC[r.row_id]||STC[r.row_id].busy).map(r=>loadST(r,true)));for(let i=0;i<40&&V.some(r=>STC[r.row_id]&&STC[r.row_id].busy);i++)await new Promise(z=>setTimeout(z,100))};
+ const gcells=(r,sx)=>{const m=r[sx];if(!m||m.basic==null)return '<td class="e">-</td><td class="e">-</td><td class="e">-</td>';return '<td>'+nf(m.basic)+'</td><td>'+nf(m.hra)+'</td><td class="tt">'+nf(tot(m))+'</td>'};
  const sumc=(r,sx)=>{const m=r[sx];return m&&m.basic!=null?'<b>'+nf(tot(m))+'</b>':'<span style="color:#7d8fb5">-</span>'};
  const draw=()=>{const fc=$('#scf').value,fg=$('#scg').value;VIS=all.filter(r=>(!fc||r.contractor===fc)&&(!fg||r.grp===fg));
-  const tb=V=>`<table class="sct sce"><tr><th style="text-align:left">Contractor <span class="mut" style="font-weight:400;color:#dbe7fb">(click to expand)</span></th><th>Group</th><th class="m">Male<br>Total / day</th><th class="f">Female<br>Total / day</th><th class="hm">Head count<br>Male</th><th class="hf">Head count<br>Female</th><th style="background:#1f3f7a">Total<br>head count</th></tr>
-  ${V.map((r,i)=>{const o=ALL||OPEN.has(r.contractor+'|'+r.grp);return `<tr class="scr${o?' on':''}" data-k="${esc(r.contractor+'|'+r.grp)}"><td class="c"><span class="ar">${o?'▾':'▸'}</span> ${esc(r.contractor)}</td><td style="text-align:center">${chip(r.grp)}</td><td>${sumc(r,'male')}</td><td>${sumc(r,'female')}</td><td class="n">${r.n_male??0}</td><td class="n">${r.n_female??0}</td><td class="n" style="background:#e3ebf8"><b>${(r.n_male||0)+(r.n_female||0)}</b></td></tr>${o?`<tr class="scd"><td colspan="7">${stab(r)}</td></tr>`:''}`}).join('')||'<tr><td colspan="7">No rows</td></tr>'}</table>`;
+  const tb=V=>`<table class="sct sce"><tr><th rowspan="2" style="text-align:left">Contractor <span class="mut" style="font-weight:400;color:#dbe7fb">(click to expand)</span></th><th rowspan="2">Group</th><th class="m" colspan="3">MALE (per day)</th><th class="f" colspan="3">FEMALE (per day)</th><th class="hm" colspan="3" style="background:#1f3f7a">HEAD COUNT</th></tr>
+  <tr><th class="m">Basic</th><th class="m">HRA</th><th class="m">Gross / day</th><th class="f">Basic</th><th class="f">HRA</th><th class="f">Gross / day</th><th class="hm">Male</th><th class="hf">Female</th><th style="background:#1f3f7a">Total</th></tr>
+  ${V.map((r,i)=>{const o=ALL||OPEN.has(r.contractor+'|'+r.grp);return `<tr class="scr${o?' on':''}" data-k="${esc(r.contractor+'|'+r.grp)}"><td class="c"><span class="ar">${o?'▾':'▸'}</span> ${esc(r.contractor)}</td><td style="text-align:center">${chip(r.grp)}</td>${gcells(r,'male')}${gcells(r,'female')}<td class="n">${r.n_male??0}</td><td class="n">${r.n_female??0}</td><td class="n" style="background:#e3ebf8"><b>${(r.n_male||0)+(r.n_female||0)}</b></td></tr>${o?`<tr class="scd"><td colspan="11">${stab(r)}</td></tr>`:''}`}).join('')||'<tr><td colspan="11">No rows</td></tr>'}</table>`;
   const sk=[...OPEN][0],one=!ALL&&sk?VIS.filter(r=>r.contractor+'|'+r.grp===sk):null;
   $('#sct').innerHTML=ALL?VIS.map(r=>'<div class="pgc">'+tb([r])+'</div>').join(''):(one&&one.length?'<div class="scbar noprint"><button class="b l" id="scclose">✕ Close</button><span class="mut">Showing only '+esc(one[0].contractor)+'. Close to see all contractors.</span></div>'+tb(one):tb(VIS));
   $('#sct').style.maxHeight=(one&&one.length)?'none':'';$('#sct').style.overflow=(one&&one.length)?'visible':'';const cl=document.getElementById('scclose');if(cl)cl.onclick=()=>{OPEN.clear();draw()};
@@ -2826,24 +2828,29 @@ const stCalc=(r,c)=>{
  $('#sct').insertAdjacentHTML('beforebegin',css);
  draw();$('#scf').onchange=draw;$('#scg').onchange=draw;$('#scpr').onclick=async()=>{await loadAll();ALL=true;draw();const back=()=>{ALL=false;draw();window.removeEventListener('afterprint',back)};window.addEventListener('afterprint',back);setTimeout(()=>window.print(),150)};
  $('#scx').onclick=async()=>{if(!needX())return;await loadAll();
-  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Salary Card',{views:[{state:'frozen',ySplit:3,showGridLines:false}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Salary Card',{views:[{state:'frozen',ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
   const F=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),bd={top:{style:'thin',color:{argb:'FFD3DFF2'}},left:{style:'thin',color:{argb:'FFD3DFF2'}},bottom:{style:'thin',color:{argb:'FFD3DFF2'}},right:{style:'thin',color:{argb:'FFD3DFF2'}}},bw={top:{style:'thin',color:{argb:'FFFFFFFF'}},left:{style:'thin',color:{argb:'FFFFFFFF'}},bottom:{style:'thin',color:{argb:'FFFFFFFF'}},right:{style:'thin',color:{argb:'FFFFFFFF'}}};
   const NUM='#,##0.00;-#,##0.00;0.00';
-  [40,16,17,17,30,17,17].forEach((w,i)=>ws.getColumn(i+1).width=w);
-  ws.mergeCells('A1:G1');const t=ws.getCell('A1');t.value='Salary Card - default per-day rates for new Daily-wage employees';t.font={name:'Calibri',size:14,bold:true,color:{argb:'FF0B2250'}};t.alignment={vertical:'middle'};ws.getRow(1).height=24;
-  const sel=[$('#scf').value,$('#scg').value].filter(Boolean);ws.mergeCells('A2:G2');ws.getCell('A2').value=(sel.length?'Filter: '+sel.join(', ')+'  |  ':'')+'Head count = daily wage, active, with attendance in previous or current month';ws.getCell('A2').font={name:'Calibri',size:10,italic:true,color:{argb:'FF5A6B8C'}};
-  const H=[['Contractor','3F73BD','l'],['Group','3F73BD'],['Male\nTotal / day','2F5FA8'],['Female\nTotal / day','8A4F9E'],['Head count\nMale','5B8BD0'],['Head count\nFemale','A56CB8'],['Total\nhead count','1F3F7A']];
-  const hr=ws.getRow(3);hr.height=34;H.forEach(([tx,col,al],i)=>{const c=hr.getCell(i+1);c.value=tx;c.fill=F(col);c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.alignment={horizontal:al==='l'?'left':'center',vertical:'middle',wrapText:true};c.border=bw});
-  let rn=4;
+  [40,16,12,12,12,12,12,12,12,12,12].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  ws.mergeCells('A1:K1');const t=ws.getCell('A1');t.value='Salary Card - default per-day rates for new Daily-wage employees';t.font={name:'Calibri',size:14,bold:true,color:{argb:'FF0B2250'}};t.alignment={vertical:'middle'};ws.getRow(1).height=24;
+  const sel=[$('#scf').value,$('#scg').value].filter(Boolean);ws.mergeCells('A2:K2');ws.getCell('A2').value=(sel.length?'Filter: '+sel.join(', ')+'  |  ':'')+'Head count = daily wage, active, with attendance in previous or current month';ws.getCell('A2').font={name:'Calibri',size:10,italic:true,color:{argb:'FF5A6B8C'}};
+  const hr=ws.getRow(3),hr2=ws.getRow(4);hr.height=22;hr2.height=20;
+  const hc=(row,col,tx,bg,al)=>{const c=row.getCell(col);c.value=tx;c.fill=F(bg);c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.alignment={horizontal:al||'center',vertical:'middle',wrapText:true};c.border=bw};
+  ws.mergeCells('A3:A4');hc(hr,1,'Contractor','3F73BD','left');ws.mergeCells('B3:B4');hc(hr,2,'Group','3F73BD');
+  ws.mergeCells('C3:E3');hc(hr,3,'MALE (per day)','2F5FA8');ws.mergeCells('F3:H3');hc(hr,6,'FEMALE (per day)','8A4F9E');ws.mergeCells('I3:K3');hc(hr,9,'HEAD COUNT','1F3F7A');
+  [['Basic','2F5FA8'],['HRA','2F5FA8'],['Gross / day','2F5FA8'],['Basic','8A4F9E'],['HRA','8A4F9E'],['Gross / day','8A4F9E'],['Male','5B8BD0'],['Female','A56CB8'],['Total','1F3F7A']].forEach(([t,c],k)=>hc(hr2,3+k,t,c));
+  hc(hr,1,'Contractor','3F73BD','left');
+  let rn=5;
   const sty=(c,o)=>{c.font={name:'Calibri',size:o.sz||11,bold:!!o.b,color:{argb:'FF'+(o.fc||'0B2250')}};if(o.bg)c.fill=F(o.bg);c.alignment={horizontal:o.al||'center',vertical:'middle',wrapText:!!o.wr};c.border=bd;if(o.nf)c.numFmt=o.nf};
   const GC={'Migrant':'B8860B','12 HR Migrant':'2E8B57'};
   VIS.forEach((r,ix)=>{const row=ws.getRow(rn);row.height=22;const zb=ix%2?'F6F9FE':'FFFFFF';
-   const tm=tot(r.male),tf=tot(r.female),T=(r.n_male||0)+(r.n_female||0);
-   const vals=[r.contractor,r.grp,tm,tf,r.n_male??0,r.n_female??0,T];
-   vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v==null?'-':v;sty(c,{bg:i===6?'E3EBF8':i===1?(GC[r.grp]||'3F73BD'):zb,al:i===0?'left':i<4&&i>1?'right':'center',b:i===0||i===6||i===1,fc:i===1?'FFFFFF':'0B2250',nf:(i===2||i===3)&&v!=null?NUM:(i>=4?'0':undefined)})});
+   const T=(r.n_male??0)+(r.n_female??0);
+   const gv=m=>m&&m.basic!=null?[m.basic,m.hra,tot(m)]:['-','-','-'];
+   const vals=[r.contractor,r.grp,...gv(r.male),...gv(r.female),r.n_male??0,r.n_female??0,T];
+   vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const isG=i===4||i===7;sty(c,{bg:i===10?'E3EBF8':i===1?(GC[r.grp]||'3F73BD'):isG?'BDD5F3':zb,al:i===0?'left':(i>=2&&i<=7)?'right':'center',b:i===0||i===10||i===1||isG,fc:i===1?'FFFFFF':(v==='-'?'7D8FB5':'0B2250'),nf:i>=2&&i<=7&&v!=='-'?NUM:(i>=8?'0':undefined)})});
    rn++;
    const cc=STC[r.row_id];
-   if(!cc||cc.err){ws.mergeCells(rn,1,rn,7);const c=ws.getCell(rn,1);c.value='Salary structure not available';sty(c,{fc:'7D8FB5',al:'left'});rn++;rn++;return}
+   if(!cc||cc.err){ws.mergeCells(rn,1,rn,11);const c=ws.getCell(rn,1);c.value='Salary structure not available';sty(c,{fc:'7D8FB5',al:'left'});rn++;rn++;return}
    const {st,Cm,L}=stCalc(r,cc),f2=k=>Cm[k]?null:null;void f2;
    const top=rn,tn=T,a=(r.a_male??r.n_male??0)+(r.a_female??r.n_female??0),x0=a-tn;
    // structure table (A:C)
@@ -2853,16 +2860,16 @@ const stCalc=(r,c)=>{
     ['male','female'].forEach((sx,si)=>{const c=rw.getCell(si+2);let v;if(k==='hc')v=sx==='male'?(r.n_male??0):(r.n_female??0);else if(!Cm[sx])v='-';else v=k==='V'?cc.van:Cm[sx][k];c.value=v;sty(c,{bg,fc,b:b||k==='hc',nf:k==='hc'?'0':(typeof v==='number'?NUM:undefined)})});rn++});
    const endL=rn-1;
    // right panel (E:G), starts at the header row
-   let q=top;const P=(lbl,m,f,o)=>{const rw=ws.getRow(q);const l=rw.getCell(5);l.value=lbl;sty(l,{bg:o.lb||'FFFFFF',fc:o.lc||'5A6B8C',al:'left',sz:10,b:true});const cm=rw.getCell(6),cf=rw.getCell(7);cm.value=m;cf.value=f;[cm,cf].forEach((c,i)=>sty(c,{bg:o.bm?(i?o.bf:o.bm):(i?'ECDCF3':'DBE7FB'),fc:o.vc||'0B2250',b:true,sz:o.sz||12,nf:typeof (i?f:m)==='number'?(o.nf||NUM):undefined}));q++};
-   const hh=ws.getRow(q);['','Male','Female'].forEach((tx,i)=>{const c=hh.getCell(5+i);c.value=tx;sty(c,{bg:i===0?'FFFFFF':i===1?'2F5FA8':'8A4F9E',fc:'FFFFFF',b:true,sz:10});c.border=bd});q++;
-   P('Total head count',r.n_male??0,r.n_female??0,{nf:'0',sz:14});
-   ws.getRow(q-1).getCell(5).value='Head count';
-   const tr=ws.getRow(q);const tc=tr.getCell(5);tc.value='Total head count';sty(tc,{bg:'1F3F7A',fc:'FFFFFF',al:'left',b:true,sz:10});ws.mergeCells(q,6,q,7);const tv=tr.getCell(6);tv.value=tn;sty(tv,{bg:'1F3F7A',fc:'FFFFFF',b:true,sz:16,nf:'0'});q++;
+   let q=top;const MG=(row,c1,c2,v,o)=>{if(c2>c1)ws.mergeCells(row,c1,row,c2);const c=ws.getCell(row,c1);c.value=v;sty(c,o);for(let k=c1+1;k<=c2;k++)ws.getCell(row,k).border=bd};
+   const P=(lbl,m,f,o)=>{MG(q,5,7,lbl,{bg:'FFFFFF',fc:'5A6B8C',al:'left',sz:10,b:true});const nfm=typeof m==='number'?(o.nf||NUM):undefined,nff=typeof f==='number'?(o.nf||NUM):undefined;MG(q,8,9,m,{bg:'DBE7FB',b:true,sz:o.sz||12,nf:nfm});MG(q,10,11,f,{bg:'ECDCF3',b:true,sz:o.sz||12,nf:nff});q++};
+   MG(q,5,7,'',{bg:'FFFFFF'});MG(q,8,9,'Male',{bg:'2F5FA8',fc:'FFFFFF',b:true,sz:10});MG(q,10,11,'Female',{bg:'8A4F9E',fc:'FFFFFF',b:true,sz:10});q++;
+   P('Head count',r.n_male??0,r.n_female??0,{nf:'0',sz:14});
+   MG(q,5,7,'Total head count',{bg:'1F3F7A',fc:'FFFFFF',al:'left',b:true,sz:10});MG(q,8,11,tn,{bg:'1F3F7A',fc:'FFFFFF',b:true,sz:16,nf:'0'});q++;
    const g=k=>[Cm.male?Cm.male[k]:'-',Cm.female?Cm.female[k]:'-'];
    [['Gross / day','g',1],['Net salary (take home) / day','net',1],['Per head inc GST / day','inc',1],['Per head per month ('+st.days+' days) inc GST','inc',st.days]].forEach(([lb,k,mu])=>{const [m,f]=g(k);P(lb,typeof m==='number'?Math.round(m*mu*100)/100:m,typeof f==='number'?Math.round(f*mu*100)/100:f,{})});
-   ws.mergeCells(q,5,q+1,7);const nt=ws.getCell(q,5);nt.value='Daily-wage employees, active, with attendance in the previous or current month.'+(x0>0?' '+x0+' active employee'+(x0===1?'':'s')+' with no attendance in these 2 months not counted.':'');sty(nt,{fc:'44557A',al:'left',sz:9,wr:true});q+=2;
+   ws.mergeCells(q,5,q+1,11);const nt=ws.getCell(q,5);nt.value='Daily-wage employees, active, with attendance in the previous or current month.'+(x0>0?' '+x0+' active employee'+(x0===1?'':'s')+' with no attendance in these 2 months not counted.':'');sty(nt,{fc:'44557A',al:'left',sz:9,wr:true});q+=2;
    rn=Math.max(endL,q-1)+2});
-  ws.mergeCells(rn,1,rn,7);const nt=ws.getCell(rn,1);nt.value='OT / hr is calculated, not stored (Migrant: Total per day / '+hrs+'; Non Migrant: Basic / '+hrs+' x '+mult+'; 12 HR Migrant: none). A dash means that gender has no default for this contractor.';nt.font={name:'Calibri',size:9,italic:true,color:{argb:'FF5A6B8C'}};nt.alignment={wrapText:true,vertical:'top'};ws.getRow(rn).height=26;
+  ws.mergeCells(rn,1,rn,11);const nt=ws.getCell(rn,1);nt.value='OT / hr is calculated, not stored (Migrant: Total per day / '+hrs+'; Non Migrant: Basic / '+hrs+' x '+mult+'; 12 HR Migrant: none). A dash means that gender has no default for this contractor.';nt.font={name:'Calibri',size:9,italic:true,color:{argb:'FF5A6B8C'}};nt.alignment={wrapText:true,vertical:'top'};ws.getRow(rn).height=26;
   const buf=await wb.xlsx.writeBuffer();const u=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const aEl=document.createElement('a');aEl.href=u;aEl.download='Salary_Card.xlsx';document.body.appendChild(aEl);aEl.click();aEl.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
  $('#scl').onclick=async()=>{const l=lg.length?lg:await call(P('salary_card_log'));modal(`<h2>Salary Card change log</h2><div class="scroll"><table><tr><th>When</th><th>By</th><th>Contractor</th><th>Group</th><th>Gender</th><th>Item</th><th class="r">Old</th><th class="r">New</th></tr>${(l||[]).map(x=>`<tr><td>${esc(String(x.changed_at||'').slice(0,16).replace('T',' '))}</td><td>${esc(x.by||'')}</td><td>${esc(x.contractor)}</td><td>${esc(x.grp)}</td><td>${esc(x.gender)}</td><td>${esc(x.item)}</td><td class="r">${x.old_value??'-'}</td><td class="r">${x.new_value??'-'}</td></tr>`).join('')||'<tr><td colspan="8">No changes yet</td></tr>'}</table></div><div class="row" style="margin-top:10px"><button class="b l" id="cl">Close</button></div>`).querySelector('#cl').onclick=function(){this.closest('.modal').remove()}}};
 /* rejoin: show the last rate, editable (a changed rate is posted as a revision from the rejoin date) */
