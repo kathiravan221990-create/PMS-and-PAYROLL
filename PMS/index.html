@@ -1192,18 +1192,56 @@ const workedOf=sp=>{const c=Math.min(sp,rv('max_punch_hours'));return c-brk(c)};
 const desStat=(d,k)=>{const x=(ATT_ROW[d]||{})[k];return x?{n:x.people,punch:+x.punch_h,h:+x.worked_h,ot:+x.ot_h}:{n:0,punch:0,h:0,ot:0}};
 const attOn=d=>{if(!ATT_N[d])return null;const sh=rv('shift_hours');let n=0,h=0,ot=0;Object.keys(ATT_N[d]).forEach(k=>{if(DESIG[k]){const x=desStat(d,k);n+=x.n;h+=x.h;ot+=x.ot}});return {n,h,ot,eq:h/sh,sh}};
 VIEWS.rman=()=>{
- const dates=Object.keys(PAYROLL_ATT).sort().reverse();
- $('#main').innerHTML=`<div class="card"><div class="row noprint"><label>Date<select id="d">${dates.map(x=>`<option>${x}</option>`).join('')}</select></label><button class="b" id="g">${bt('open','Show')}</button><span class="mut" style="margin-left:auto">Actual man power comes from PAYROLL punches (worked hours, OT included) - no separate entry.</span></div></div><div id="b"></div>`;
- const paint=()=>{const d=$('#d').value,at=attOn(d),a=ATT_N[d]||{};
+ const dates=Object.keys(PAYROLL_ATT).sort(),has=new Set(dates);
+ let cur=dates[dates.length-1]||TODAY,vm=cur.slice(0,7);
+ const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ $('#main').innerHTML=`<style>
+ main#main,#main{background:linear-gradient(180deg,#06173f 0%,#04102e 100%)!important}.content{background:#04102e!important}
+ main .card.rmcard,main .card.rmcal{background:#0b2150!important;border:2px solid #d9b341!important;box-shadow:0 4px 18px rgba(0,0,0,.35)!important}
+ main .card.rmcard h2{color:#f0cf6a}main .card.rmcard .mut{color:#b9cbea}
+ .rmtop{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:stretch;margin-bottom:14px}
+ .rmcal{padding:12px 14px!important;margin:0!important}.rmcal .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.rmcal .ch b{font-size:16px;color:#f0cf6a;letter-spacing:.3px}
+ .rmcal .nb{background:#0b2250;color:#f0cf6a;border:1px solid #d9b341;border-radius:8px;width:32px;height:30px;cursor:pointer;font-size:16px;line-height:1}.rmcal .nb:hover{background:#143a78}
+ .rmcal .g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.rmcal .w{text-align:center;font-size:11px;color:#cfe0fb;padding:2px 0;font-weight:700}
+ .rmcal .d{height:34px;border-radius:8px;border:1px solid transparent;background:rgba(255,255,255,.08);color:#9db4dc;cursor:pointer;font-size:13px;position:relative}
+ .rmcal .d.has{background:#fff3c8;color:#0b2250;font-weight:700}.rmcal .d.has::after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-2px;width:4px;height:4px;border-radius:50%;background:#2e8b57}
+ .rmcal .d.tdy{border-color:#f0cf6a}.rmcal .d.sel{background:#d9b341;color:#0b2250;font-weight:800;box-shadow:0 0 0 2px #fff inset}.rmcal .d:hover{filter:brightness(1.12)}.rmcal .d.e{visibility:hidden}
+ .rmcal .lg{margin-top:8px;font-size:11px;color:#cfe0fb}.rmcal .lg i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e8b57;margin-right:5px}
+ .rmk{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:12px}
+ .rmk>div{border-radius:14px;border:2px solid #d9b341;background:linear-gradient(150deg,#12306f,#0b2150);color:#fff;padding:10px 16px;display:flex;flex-direction:column;justify-content:center;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+ .rmk b{font-size:34px;line-height:1.1;color:#f0cf6a}.rmk span{font-size:13px;color:#cfe0fb;margin-top:2px}.rmk .big{background:linear-gradient(150deg,#f3d87a,#d9b341);border-color:#f0cf6a}.rmk .big b{color:#0b2250}.rmk .big span{color:#2b3a5e;font-weight:700}
+ main .card table.rmtb tr:nth-child(odd) td{background:#dcebfc!important;color:#0b2250!important}main .card table.rmtb tr:nth-child(even) td{background:#c3dbf7!important;color:#0b2250!important}
+ main .card table.rmtb td{border-color:rgba(11,34,80,.18)!important}.rmtb td input[type=checkbox]{accent-color:#b8860b}
+ main .card table.rmtb tr:nth-child(n) td.efc{font-weight:800;font-size:14px}main .card table.rmtb tr:nth-child(n) td.efc.ok{background:#c9f0d6!important;color:#0f6a3a!important}main .card table.rmtb tr:nth-child(n) td.efc.warn{background:#fde8ae!important;color:#7a5200!important}main .card table.rmtb tr:nth-child(n) td.efc.bad{background:#f9cbc6!important;color:#9b1c10!important}main .card table.rmtb tr:nth-child(n) td.efc.na{background:#e3e8f1!important;color:#5a6b8c!important}
+ .rmtb th{white-space:nowrap}.rmtb td.n{text-align:center}.rmtb td.c{text-align:center}.rmtb td:first-child{font-weight:600}
+ main .card table.rmtb tr.tot td.efc{border-top:2px solid #d9b341}main .card table.rmtb tr.tot td{background:#0b2250!important;color:#f0cf6a!important;font-weight:800;border-top:2px solid #d9b341}main .card table.rmtb tr.tot2 td{background:#143a78!important;color:#fff!important;font-weight:700}
+ .rmtb .ef{display:inline-block;min-width:58px;padding:2px 10px;border-radius:999px;font-weight:800;color:#fff}.ef.ok{background:#2e8b57}.ef.warn{background:#b8860b}.ef.bad{background:#b3402f}.ef.na{background:#8a95ad}
+ .rmcard{margin-bottom:14px}.rmcard h2 .dt{color:#cfe0fb;font-weight:400;font-size:14px;margin-left:8px}
+ </style><div class="rmtop"><div class="card rmcal" id="cal"></div><div class="rmk" id="kp"></div></div><div id="b"></div>`;
+ const pad=n=>String(n).padStart(2,'0');
+ const drawCal=()=>{const [Y,M]=vm.split('-').map(Number),first=new Date(Y,M-1,1),off=(first.getDay()+6)%7,dim=new Date(Y,M,0).getDate();
+  let cells='';for(let i=0;i<off;i++)cells+='<div class="d e"></div>';
+  for(let d=1;d<=dim;d++){const k=Y+'-'+pad(M)+'-'+pad(d);cells+=`<button class="d${has.has(k)?' has':''}${k===cur?' sel':''}${k===TODAY?' tdy':''}" data-d="${k}">${d}</button>`}
+  $('#cal').innerHTML=`<div class="ch"><button class="nb" id="pm">‹</button><b>${MN[M-1]} ${Y}</b><button class="nb" id="nm">›</button></div><div class="g">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="w">${x}</div>`).join('')}${cells}</div><div class="lg"><i></i>Payroll attendance available</div>`;
+  const mv=n=>{const x=new Date(Y,M-1+n,1);vm=x.getFullYear()+'-'+pad(x.getMonth()+1);drawCal()};
+  $('#pm').onclick=()=>mv(-1);$('#nm').onclick=()=>mv(1);
+  document.querySelectorAll('#cal .d[data-d]').forEach(b=>b.onclick=()=>{cur=b.dataset.d;drawCal();paint()})};
+ const ef=(e,m,t)=>{if(!m)return t?'<td class="c">-</td>':'<td class="c efc na">-</td>';const v=e/m*100;if(t)return `<td class="c">${v.toFixed(0)} %</td>`;return `<td class="c efc ${v>=100?'ok':v>=80?'warn':'bad'}">${v.toFixed(0)} %</td>`};
+ const paint=()=>{const d=cur,at=attOn(d),a=ATT_N[d]||{};
   const rows=PROD.filter(r=>r.date===d&&r.comp==='CAN'),per={};let exp=0;
   rows.forEach(r=>{const m=mmGet(r.job,'CAN');if(!m||!m[1])return;const e=m[1]/m[0]*r.actual;exp+=e;const p=per[r.job]=per[r.job]||{act:0,exp:0,mp:0,mh:0};p.act+=+r.actual;p.exp+=e;p.mp+=+r.mp||0;p.mh+=(+r.mp||0)*(+r.hrs||0)});
   const eff=at&&at.eq?exp/at.eq*100:null;
-  $('#b').innerHTML=at?`<div class="kpi"><div><b>${at.n}</b>Production people present</div><div><b>${Math.round(at.h)}</b>Man-hours worked</div><div><b>${Math.round(at.ot)}</b>of which OT hours</div><div><b>${at.eq.toFixed(0)}</b>Equivalent man power (${at.sh} h)</div><div><b>${exp.toFixed(0)}</b>Expected man power</div><div><b>${eff==null?'-':eff.toFixed(0)+' %'}</b>Efficiency</div></div>
-  <div class="card"><h2>Expected vs booked by job - ${d}</h2><div class="scroll"><table><tr><th>Job Name</th><th>Actual production</th><th>Expected man power (${at.sh} h)</th><th>Man power booked</th><th>Man-hours booked</th></tr>${Object.keys(per).map(j=>`<tr><td>${esc(j)}</td><td>${per[j].act.toLocaleString()}</td><td>${per[j].exp.toFixed(1)}</td><td>${per[j].mp||''}</td><td>${per[j].mh?per[j].mh.toFixed(0):''}</td></tr>`).join('')||'<tr><td colspan=5>No CAN production for this date</td></tr>'}</table></div></div>
-  <div class="card"><h2>Payroll attendance by designation - ${d}</h2><div class="mut" style="margin-bottom:6px">Tick the designations that count as production man power (set the standing list in Rules). Punch hours = punch-out minus punch-in. Worked hours = punch hours less the break (rules below).</div>
-  <div class="scroll"><table><tr><th>Counted</th><th>Designation</th><th>People present</th><th>Punch hours</th><th>Worked hours (after break)</th><th>OT hours</th></tr>${Object.keys(a).map(k=>{const x=desStat(d,k);return `<tr><td><input type="checkbox" data-k="${k}" ${DESIG[k]?'checked':''}></td><td>${DESIG_NAMES[k]||k}</td><td>${x.n}</td><td>${x.punch.toFixed(0)}</td><td>${x.h.toFixed(0)}</td><td>${x.ot.toFixed(0)}</td></tr>`}).join('')}</table></div></div>`:`<div class="card"><div class="mut">No Payroll attendance for ${d}.</div></div>`;
+  $('#kp').innerHTML=at?`<div><b>${at.n}</b><span>Production people present</span></div><div><b>${Math.round(at.h)}</b><span>Man-hours worked</span></div><div><b>${Math.round(at.ot)}</b><span>of which OT hours</span></div><div><b>${at.eq.toFixed(0)}</b><span>Equivalent man power (${at.sh} h)</span></div><div><b>${exp.toFixed(0)}</b><span>Expected man power</span></div><div class="big"><b>${eff==null?'-':eff.toFixed(0)+' %'}</b><span>Efficiency</span></div>`:`<div style="grid-column:1/-1"><b style="font-size:20px">No Payroll attendance for ${d}</b><span>Pick a day marked with a green dot in the calendar.</span></div>`;
+  if(!at){$('#b').innerHTML='';return}
+  const ks=Object.keys(per),T=ks.reduce((t,j)=>({act:t.act+per[j].act,exp:t.exp+per[j].exp,mp:t.mp+per[j].mp,mh:t.mh+per[j].mh}),{act:0,exp:0,mp:0,mh:0});
+  const dk=Object.keys(a),sm=(f,all)=>dk.filter(k=>all||DESIG[k]).reduce((t,k)=>t+f(desStat(d,k)),0);
+  $('#b').innerHTML=`<div class="card rmcard"><h2>Expected vs booked by job<span class="dt">${d}</span></h2><div class="scroll"><table class="rmtb"><tr><th>Job Name</th><th>Actual production</th><th>Expected man power (${at.sh} h)</th><th>Efficiency</th><th>Man power booked</th><th>Man-hours booked</th></tr>${ks.map(j=>`<tr><td>${esc(j)}</td><td class="n">${per[j].act.toLocaleString()}</td><td class="n">${per[j].exp.toFixed(1)}</td>${ef(per[j].exp,per[j].mp)}<td class="n">${per[j].mp||''}</td><td class="n">${per[j].mh?per[j].mh.toFixed(0):''}</td></tr>`).join('')||'<tr><td colspan=6>No CAN production for this date</td></tr>'}${ks.length?`<tr class="tot"><td>TOTAL</td><td class="n">${T.act.toLocaleString()}</td><td class="n">${T.exp.toFixed(1)}</td>${ef(T.exp,T.mp,1)}<td class="n">${T.mp||''}</td><td class="n">${T.mh?T.mh.toFixed(0):''}</td></tr>`:''}</table></div></div>
+  <div class="card rmcard"><h2>Payroll attendance by designation<span class="dt">${d}</span></h2><div class="mut" style="margin-bottom:6px">Tick the designations that count as production man power (set the standing list in Rules). Punch hours = punch-out minus punch-in. Worked hours = punch hours less the break (rules below).</div>
+  <div class="scroll"><table class="rmtb"><tr><th style="width:90px">Counted</th><th>Designation</th><th>People present</th><th>Punch hours</th><th>Worked hours (after break)</th><th>OT hours</th></tr>${dk.map(k=>{const x=desStat(d,k);return `<tr><td class="c"><input type="checkbox" data-k="${k}" ${DESIG[k]?'checked':''}></td><td>${DESIG_NAMES[k]||k}</td><td class="n">${x.n}</td><td class="n">${x.punch.toFixed(0)}</td><td class="n">${x.h.toFixed(0)}</td><td class="n">${x.ot.toFixed(0)}</td></tr>`}).join('')}
+  <tr class="tot"><td></td><td>TOTAL COUNTED (ticked)</td><td class="n">${sm(x=>x.n)}</td><td class="n">${sm(x=>x.punch).toFixed(0)}</td><td class="n">${sm(x=>x.h).toFixed(0)}</td><td class="n">${sm(x=>x.ot).toFixed(0)}</td></tr>
+  <tr class="tot2"><td></td><td>TOTAL ALL DESIGNATIONS</td><td class="n">${sm(x=>x.n,1)}</td><td class="n">${sm(x=>x.punch,1).toFixed(0)}</td><td class="n">${sm(x=>x.h,1).toFixed(0)}</td><td class="n">${sm(x=>x.ot,1).toFixed(0)}</td></tr></table></div></div>`;
   document.querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{DESIG[c.dataset.k]=c.checked;paint()})};
- $('#g').onclick=paint;$('#d').onchange=paint;paint()};
+ drawCal();paint()};
 
 /* ---------------- Status check (Manager) = Data log + things that need attention ---------------- */
 
