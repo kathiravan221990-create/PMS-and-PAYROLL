@@ -2425,14 +2425,109 @@ window.addEventListener('beforeprint',()=>{if(!window.__MINI_PRINT||!document.qu
  const port=BB_MINI_ORI.v==='port',bill=!!document.querySelector('#bpv .bp-inv'),avail=port?(bill?238:256):(bill?154:168);
  document.querySelectorAll('.pg-wrap').forEach(w=>{const ts=[...w.querySelectorAll('table.pg-chunk')];if(!ts.length)return;const R=Math.max(...ts.map(t=>t.tBodies[0].rows.length));const h=Math.floor(avail/R*10)/10;ts.forEach(t=>[...t.tBodies[0].rows].forEach(r=>r.style.setProperty('height',h+'mm','important')))})});
 window.addEventListener('afterprint',()=>{miniOriStyle(false);BP_FIT_UNDO.forEach(x=>{x.t.className=x.cls;x.t.setAttribute('style',x.st);x.t.querySelectorAll('th').forEach((h,i)=>{if(x.hs[i]!==undefined)h.setAttribute('style',x.hs[i])})});BP_FIT_UNDO=[];PG_UNDO.forEach(x=>{x.wrap.remove();x.table.style.display=''});PG_UNDO=[]});
+/* ===== PF / ESI CHECK register + Monthly Billing upload (Mini Payroll) ===== */
+const PFESI_NA=e=>!((e.reg.totalPay||0)>0||(e.reg.present||0)>0||(e.reg.otHours||0)>0);
+function pfEsiRows(M,view){
+ let E=M.emps.slice(); if(view!=='all')E=E.filter(e=>!PFESI_NA(e));
+ if(M.isAll)E.sort((a,b)=>String(a.contractor).localeCompare(b.contractor)||String(a.name).localeCompare(b.name));
+ return E.map(e=>({name:e.name,gender:e.gender||'',con:e.contractor||'',uan:e.uan||'',esiNo:e.esiNo||'',pfOn:e.pf==='Yes',esiOn:e.esi==='Yes',basic:Math.round(e.reg.earnedBasic||0),gross:Math.round(e.reg.gross||0),pf:Math.round(e.reg.pf||0),esi:Math.round(e.reg.esi||0)}))}
+function pfEsiHtml(M,view){
+ const R=pfEsiRows(M,view),n=x=>Number(x).toLocaleString('en-IN'),T=k=>R.reduce((t,r)=>t+r[k],0);
+ const cell=(v,on)=>v?esc(v):(on?'<span style="color:#c0392b;font-weight:800">PENDING</span>':'-');
+ const bad=R.filter(r=>(r.pfOn&&!r.uan)||(r.esiOn&&!r.esiNo)).length;
+ const tt='background:#0a2a63;color:#f0cf6a;font-weight:800';
+ return '<section class="bp-sec land"><div class="bp-hd"><div class="bp-co">CLASSIC PACK</div><h1>'+esc(M.con.toUpperCase())+' — PF / ESI CHECK REGISTER — '+esc(M.monthLabel)+'</h1><div class="bp-sub">Employees: '+R.length+' • Missing UAN / ESI numbers: '+bad+(UPNOTE()?' • '+UPNOTE():'')+'</div></div>'+
+ '<table class="bp-t"><thead><tr><th>#</th><th class="l">Employee Name</th><th>Gender</th><th class="l">Contractor</th><th>UAN Number</th><th>ESI Number</th><th>Earned Basic</th><th>Gross Salary</th><th>PF Amount</th><th>ESI Amount</th></tr></thead><tbody>'+
+ R.map((r,i)=>'<tr><td>'+(i+1)+'</td><td class="l">'+esc(r.name)+'</td><td>'+esc(r.gender)+'</td><td class="l">'+esc(r.con)+'</td><td>'+cell(r.uan,r.pfOn)+'</td><td>'+cell(r.esiNo,r.esiOn)+'</td><td class="n">'+n(r.basic)+'</td><td class="n">'+n(r.gross)+'</td><td class="n">'+n(r.pf)+'</td><td class="n">'+n(r.esi)+'</td></tr>').join('')+
+ '<tr><td colspan="6" class="l" style="'+tt+'">TOTAL — '+R.length+' EMPLOYEE(S)</td>'+['basic','gross','pf','esi'].map(k=>'<td class="n" style="'+tt+'">'+n(T(k))+'</td>').join('')+'</tr></tbody></table>'+
+ '<div style="color:#667085;margin-top:6px;font-size:11px">PENDING (red) = UAN / ESI number not yet entered for an employee who is PF / ESI applicable.'+(view==='all'?'':' Employees with no attendance are not listed.')+'</div></section>'}
+let UPNOTE=()=>'';
+async function bbPfEsiWorkbook(M,view){
+ const R=pfEsiRows(M,view),wb=new ExcelJS.Workbook();wb.creator='Classic Pack — Payroll';const ws=wb.addWorksheet('PF-ESI Check');
+ const thin={style:'thin',color:{argb:'FFB8BFCC'}},B={top:thin,left:thin,bottom:thin,right:thin},fl=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+ const NAVY='FF0A2A63',GOLD='FFF0CF6A',N=10;
+ ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='CLASSIC PACK — '+M.con.toUpperCase()+' — PF / ESI CHECK REGISTER — '+M.monthLabel;t.font={bold:true,size:14,color:{argb:GOLD},name:'Calibri'};t.fill=fl(NAVY);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=26;
+ const bad=R.filter(r=>(r.pfOn&&!r.uan)||(r.esiOn&&!r.esiNo)).length;
+ ws.mergeCells(2,1,2,N);const s=ws.getCell(2,1);s.value='Employees: '+R.length+'  •  Missing UAN / ESI numbers: '+bad;s.font={italic:true,size:9,color:{argb:'FF6B7280'}};
+ const H=['#','Employee Name','Gender','Contractor','UAN Number','ESI Number','Earned Basic','Gross Salary','PF Amount','ESI Amount'],W=[5,28,9,24,16,16,13,13,12,12];
+ H.forEach((h,i)=>{const c=ws.getCell(4,i+1);c.value=h;c.font={bold:true,size:10,color:{argb:GOLD},name:'Calibri'};c.fill=fl(NAVY);c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=B;ws.getColumn(i+1).width=W[i]});ws.getRow(4).height=24;
+ R.forEach((r,k)=>{const row=5+k,vals=[k+1,r.name,r.gender,r.con,r.uan||(r.pfOn?'PENDING':'-'),r.esiNo||(r.esiOn?'PENDING':'-'),r.basic,r.gross,r.pf,r.esi];
+  vals.forEach((v,i)=>{const c=ws.getCell(row,i+1);c.value=v;c.border=B;c.fill=fl('FFFFF7D6');c.font={size:10,name:'Calibri',bold:v==='PENDING',color:{argb:v==='PENDING'?'FFC0392B':'FF101828'}};c.alignment={horizontal:(i===1||i===3)?'left':(i>=6?'right':'center'),vertical:'middle'};if(i>=6)c.numFmt='#,##0'})});
+ const tr=5+R.length;ws.mergeCells(tr,1,tr,6);const tc=ws.getCell(tr,1);tc.value={formula:'"TOTAL — "&SUBTOTAL(103,B5:B'+(tr-1)+')&" EMPLOYEE(S)"',result:'TOTAL — '+R.length+' EMPLOYEE(S)'};
+ for(let i=1;i<=N;i++){const c=ws.getCell(tr,i);c.fill=fl(NAVY);c.border=B;c.font={bold:true,size:10,color:{argb:GOLD},name:'Calibri'};if(i>=7){const L=String.fromCharCode(64+i);c.value={formula:'SUBTOTAL(109,'+L+'5:'+L+(tr-1)+')',result:R.reduce((a,r)=>a+r[['basic','gross','pf','esi'][i-7]],0)};c.numFmt='#,##0';c.alignment={horizontal:'right'}}}
+ ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,tr-1),column:N}};ws.views=[{state:'frozen',ySplit:4}];ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'4:4'};
+ return wb}
+
+
+let PENDING_UP=null;
+async function bbPfEsiHandoff(M){
+ const R=pfEsiRows(M,'noatt'),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('PF-ESI Check');
+ ws.addRow(['#','Employee Name','Gender','Contractor','UAN Number','ESI Number','Earned Basic','Gross Salary','PF Amount','ESI Amount']);
+ R.forEach((r,i)=>ws.addRow([i+1,r.name,r.gender,r.con,r.uan||'',r.esiNo||'',r.basic,r.gross,r.pf,r.esi]));
+ const buf=new Uint8Array(await wb.xlsx.writeBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
+ return {b64:btoa(bin),n:R.length}}
+const PFESI_URL='https://kathiravan221990-create.github.io/CP-NEXUS/GATEWAY/?open=pf_esi';
+
+/* Read back a Monthly Billing workbook downloaded from Main Payroll -> the same shape the live export_data gives */
+async function bbParseBilling(file){
+ const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());
+ const A=wb.getWorksheet('Attendance'),R=wb.getWorksheet('Salary Register');
+ if(!A||!R)throw new Error('This is not a Monthly Billing file from Main Payroll (the Attendance and Salary Register sheets were not found).');
+ const val=c=>{let v=c?c.value:null;if(v&&typeof v==='object'&&!(v instanceof Date)){if('result' in v)v=v.result;else if(v.richText)v=v.richText.map(t=>t.text).join('');else if(v.text!==undefined)v=v.text}return v==null?'':v};
+ const iso=v=>v instanceof Date?v.toISOString().slice(0,10):String(v||'').slice(0,10);
+ const tm=v=>{let m=null;if(v instanceof Date)m=v.getUTCHours()*60+v.getUTCMinutes();else if(typeof v==='number'&&v>0)m=Math.round(v*1440);else if(typeof v==='string'&&/^\d{1,2}:\d{2}/.test(v))return v.slice(0,5);if(m==null||m<=0)return '';return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+ const pm=val(A.getCell(3,8));if(!(pm instanceof Date))throw new Error('Pay month not found in the Attendance sheet.');
+ const month=pm.toISOString().slice(0,7)+'-01',eu=val(A.getCell(3,13));
+ const days=[],sum={};
+ for(let c=11;c<=A.columnCount;c++){const lb=String(val(A.getCell(8,c))).trim();
+  if(lb==='Att'){const g={att:c,ot:c+1,in:0,out:0};if(String(val(A.getCell(8,c-1))).trim()==='Out'){g.out=c-1;g.in=c-2}days.push(g)}
+  else if(lb&&!['In','Out','OT'].includes(lb))sum[lb]=c}
+ if(!days.length)throw new Error('No attendance columns found in the Attendance sheet.');
+ const holidays=[];days.forEach((g,i)=>{if(Number(val(A.getCell(5,g.att)))===1)holidays.push(month.slice(0,8)+String(i+1).padStart(2,'0'))});
+ /* rules (Salary Register row 3 labels / row 4 values) */
+ const RK={'PF rate':'pf_employee_rate','ESI rate':'esi_employee_rate','Hours per day':'day_hours','OT multiplier (Non-Migrant)':'ot_multiplier_non_migrant','Fixed-salary OT working days':'monthly_ot_fixed_days','NH/PH multiplier':'holiday_premium_basic_x','Food allowance ₹ / day':'food_allowance_per_day','Food allowance min OT hrs':'food_allowance_min_ot_hours','Att. allowance (full month)':'att_allowance_full_month','Att. allowance (all working days)':'att_allowance_all_working_days','Incentive on payment days: contractor prefix':'incentive_on_payment_days_prefix','Comp Off OT hours per day':'comp_off_hours_per_day','Weekly-off 4-day rule: min working days':'weekly_off_min_days','Days in the week checked':'weekly_off_window_days'};
+ const rules={};
+ for(let c=4;c<=40;c++){const lb=String(val(R.getCell(3,c))).trim(),v=val(R.getCell(4,c));if(!lb)continue;
+  if(RK[lb])rules[RK[lb]]=v;
+  else if(lb==='ESI includes OT (1=yes)')rules.esi_includes_ot=Number(v)===1;
+  else if(lb==='Comp Off earning from month no.')rules.comp_off_enabled=Number(v)<13;
+  else if(lb==='Sunday extra-day rule applies from'&&v instanceof Date&&v.getUTCFullYear()<2090)rules.sunday_rule_from=iso(v)}
+ /* register columns */
+ const rc={};R.getRow(6).eachCell((c,ci)=>{const t=String(val(c)).trim();if(t&&!(t in rc))rc[t]=ci});
+ if(!rc['Employee ID']||!rc['FIXED BASIC'])throw new Error('Salary Register layout not recognised.');
+ const regRow={};for(let r=7;r<=R.rowCount;r++){const id=String(val(R.getCell(r,rc['Employee ID']))).trim();if(!id)continue;regRow[id+'|'+String(val(R.getCell(r,rc['Contractor']))).trim()]=r}
+ const g=(r,h)=>rc[h]?val(R.getCell(r,rc[h])):'';
+ /* employees */
+ const emps=[],cons=[],cid={};
+ const idOf=n=>{if(!(n in cid)){cid[n]=cons.length+1;cons.push({id:cid[n],name:n})}return cid[n]};
+ for(let r=9;r<=A.rowCount;r++){const id=String(val(A.getCell(r,2))).trim();if(!id||/^TOTAL/i.test(String(val(A.getCell(r,1))).trim()))break;
+  const con=String(val(A.getCell(r,5))).trim(),rr=regRow[id+'|'+con];if(!rr)continue;
+  const dd=days.map((x,i)=>({d:i+1,code:String(val(A.getCell(r,x.att))||'').trim(),ot:Number(val(A.getCell(r,x.ot)))||0,in:x.in?tm(val(A.getCell(r,x.in))):'',out:x.out?tm(val(A.getCell(r,x.out))):''}));
+  const van=String(g(rr,'Van User')),sv=h=>Number(sum[h]?val(A.getCell(r,sum[h])):0)||0;
+  emps.push({emp_id:id,name:String(val(A.getCell(r,3))),gender:String(val(A.getCell(r,4))),contractor:con,contractor_id:idOf(con),grp:String(val(A.getCell(r,6))),paid_weekly_off:val(A.getCell(r,7))==='Yes',nh_ph_applicable:val(A.getCell(r,8))==='Yes',
+   uan:String(val(A.getCell(r,9))||''),esi_no:String(val(A.getCell(r,10))||''),pay_type:String(g(rr,'Pay Type')||'Daily'),pf_applicable:g(rr,'PF Applicable')==='Yes',esi_applicable:g(rr,'ESI Applicable')==='Yes',
+   basic:Number(g(rr,'FIXED BASIC'))||0,hra:Number(g(rr,'FIXED HRA'))||0,incentive:Number(g(rr,'FIXED INCENTIVE'))||0,sunday_rate:Number(g(rr,'Sunday Rate / Day'))||0,weekly_off_rate:Number(g(rr,'Weekly Off Rate / Day'))||0,
+   van_basis:van==='Per Man-Day Van'?'per_man_day':(van==='Per Day Van'?'per_day':''),designation:String(g(rr,'Designation')||''),active:!/^(no|inactive)$/i.test(String(g(rr,'Employee Status')||'Yes')),ot_applicable:g(rr,'OT Applicable')!=='No',
+   other_pay:sv('Other Pay'),other_deduction:sv('Other Deduction'),notes:String(sum['Notes']?val(A.getCell(r,sum['Notes'])):''),asset:sv('Asset Deduction'),days:dd})}
+ if(!emps.length)throw new Error('No employees found in this file.');
+ /* contractor terms (invoice sheets) */
+ const terms=[];wb.worksheets.forEach(ws=>{if(ws===A||ws===R)return;if(!/Service Charge Mode/i.test(String(val(ws.getCell('A13')))))return;
+  const con=String(val(ws.getCell('G4'))).trim();if(!(con in cid))return;const mode=String(val(ws.getCell('C13')));
+  terms.push({contractor_id:cid[con],service_mode:/man/i.test(mode)?'per_man_day':'percent',service_rate:Number(val(ws.getCell('G13')))||0,epf_rate:Number(val(ws.getCell('C17')))||0,esic_rate:Number(val(ws.getCell('G18')))||0,gst_rate:Number(val(ws.getCell('C18')))||0,
+   van_man_day_rate:Number(val(ws.getCell('G14')))||0,van_day_rate:Number(val(ws.getCell('G15')))||0,van_day_days:Number(val(ws.getCell('C16')))||0})});
+ return {d:{month:month,rules:rules,holidays:holidays,contractors:cons,terms:terms,emps:emps,entered_up_to:iso(eu)||null},file:file.name,month:month,cons:cons}}
+
 const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll'; const TABS=mode==='main'?[['att','Contractor Attendance'],['reg','Salary Register'],['bill','Monthly Billing']]:[['att','Attendance'],['reg','Salary Register'],['bill','Monthly Billing'],['epf','EPF Filling'],['esi','ESI Filling']]; let TAB='att';const cl=await call(P('contractors_list'));
- $('#main').innerHTML=`<div class="card noprint"><h2>${TT}</h2><div class="row noprint">${monthPicker()}<label>Contractor<select id="bc"><option value="">All contractors</option>${cl.filter(c=>c.active).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label><button class="b l" id="bsh">${bt('search','Show details')}</button></div>
-<div class="row noprint" id="mtabs" style="margin-top:10px">${TABS.map((x,k)=>`<button class="b ${k?'l':'g'}" data-t="${x[0]}">${x[1]}</button>`).join('')}</div> <details class="hd2 noprint" id="hdo"><summary>Header options — tick / untick the headers to show and download</summary><div class="hpanel" id="hpn"></div><div class="row" style="margin-top:10px"><label>Compress <select id="mcmp"><option value="1">YES \u2014 Attendance and OT in one block</option><option value="0">NO \u2014 full grid</option></select></label><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="min"> In / Out</label><span class="mut" id="mionote"></span></div>
+ $('#main').innerHTML=`<div class="card noprint"><h2>${TT}</h2><div class="row noprint">${monthPicker()}<label>Contractor<select id="bc"><option value="">All contractors</option>${cl.filter(c=>c.active).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label><label id="rvw" style="display:none">Register view<select id="rview"><option value="all">All rows</option><option value="noatt">Exclude NO ATTENDANCE</option><option value="pfesi">PF / ESI CHECK</option></select></label><button class="b l" id="bsh">${bt('search','Show details')}</button></div>
+${mode==='mini'?`<div class="row noprint" id="upbox" style="margin:10px 0;padding:10px 12px;border:1px dashed #d9b341;border-radius:10px;background:rgba(217,179,65,.08);gap:12px;align-items:center"><b style="color:#f0cf6a">Data source</b><span id="upst" class="mut">Live data from Payroll</span><input type="file" id="upf" accept=".xlsx" style="display:none"><button class="b g" id="upb">${bt('dl','Upload Monthly Billing (from Main Payroll)')}</button><button class="b l" id="upx" style="display:none">\u2715 Remove file</button><span class="mut" id="upm">Upload the Monthly Billing Excel downloaded from Main Payroll. All Mini tabs, downloads and PF / ESI Check then use that file; month and contractor come from the file.</span></div>`:''}<div class="row noprint" id="mtabs" style="margin-top:10px">${TABS.map((x,k)=>`<button class="b ${k?'l':'g'}" data-t="${x[0]}">${x[1]}</button>`).join('')}</div> <details class="hd2 noprint" id="hdo"><summary>Header options — tick / untick the headers to show and download</summary><div class="hpanel" id="hpn"></div><div class="row" style="margin-top:10px"><label>Compress <select id="mcmp"><option value="1">YES \u2014 Attendance and OT in one block</option><option value="0">NO \u2014 full grid</option></select></label><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="min"> In / Out</label><span class="mut" id="mionote"></span></div>
  <div class="row" style="margin-top:10px"><button class="b g" id="hap">Apply</button><button class="b l" id="hall">Tick all again</button><span class="mut" id="hmsg"></span></div></details>
- <div class="row noprint" style="margin-top:12px"><button class="b g" id="mdl">${bt('dl','Download Excel')}</button><button class="b l" id="mtx" style="display:none">${bt('dl','Download text file')}</button><span id="mprw" style="display:none;align-items:center;gap:10px"><label class="miniOriW">PDF page <select id="mori"><option value="land">Landscape (20 rows)</option><option value="port">Portrait (30 rows)</option></select></label><button class="b l" id="mprint">Print / Save PDF</button><label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="mrem"> Remember headers</label></span></div>
+ <div class="row noprint" style="margin-top:12px"><button class="b g" id="mdl">${bt('dl','Download Excel')}</button>${mode==='main'?`<button class="b g" id="msend" style="background:#f0cf6a" title="Open Mini Payroll with this month already loaded">${bt('go','Send to Mini Payroll')}</button>`:''}<button class="b g" id="msendpf" style="background:#f0cf6a;display:none" title="Open PF-ESI CHECK with this register already loaded">${bt('go','Send to PF / ESI Check')}</button><button class="b l" id="mtx" style="display:none">${bt('dl','Download text file')}</button><span id="mprw" style="display:none;align-items:center;gap:10px"><label class="miniOriW">PDF page <select id="mori"><option value="land">Landscape (20 rows)</option><option value="port">Portrait (30 rows)</option></select></label><button class="b l" id="mprint">Print / Save PDF</button><label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" id="mrem"> Remember headers</label></span></div>
  <div class="mut noprint" style="margin-top:8px">Pick a month and contractor to see the details below. Unticked headers are hidden in the preview and in the downloads. Monthly Billing Excel: every calculated cell is a live formula. In / Out shows only for Attendance with Compress = NO.</div></div>
  <div class="card"><div id="bph" class="mut noprint" style="margin-bottom:8px"></div><div class="bpw" id="bpv"><div class="mut" style="color:#555">Loading…</div></div></div>`;
- let M=null,SEL=null,ALLSEL=null;
+ let M=null,SEL=null,ALLSEL=null,UP=null;
+ const getD=async c=>UP?UP.d:await exportFor(c);
+ const view=()=>$('#rview').value;
+ const fltM=m=>{const k=e=>!PFESI_NA(e);const o=Object.assign({},m);o.emps=m.emps.filter(k);o.groups=m.groups.map(g=>Object.assign({},g,{emps:g.emps.filter(k)})).filter(g=>g.emps.length);return o};
  const hid=(id,pre)=>pre+id.replace(/[^A-Za-z0-9]/g,'_');
  const box=(title,key,items)=>`<div class="hbx" data-k="${key}"><div style="display:flex;justify-content:space-between;align-items:center"><b style="color:#f6dd8a;font-size:12px;letter-spacing:.5px">${title}</b><span><button class="b l" data-act="all" data-k="${key}" style="padding:2px 10px;font-size:11px">All</button> <button class="b l" data-act="none" data-k="${key}" style="padding:2px 10px;font-size:11px">None</button></span></div><div class="hl">${items.map(([id,h])=>`<label class="ho"><input type="checkbox" data-k="${key}" data-id="${esc(id)}" ${SEL[key].has(id)?'checked':''}>${esc(h)}</label>`).join('')}</div></div>`;
  const panel=()=>{const att=[...BB.BB_ATT_STATIC.map(c=>[c.id,c.h]),['Att','Attendance'],['OT','OT (daily)'],...BB.BB_ATT_SUM.map(c=>[c.id,c.h])];
@@ -2450,12 +2545,12 @@ const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll
   const head=(what)=>'<div class="bp-hd"><div class="bp-co">CLASSIC PACK</div><h1>'+esc(M.con.toUpperCase())+' \u2014 '+what+' \u2014 '+esc(M.monthLabel)+'</h1><div class="bp-sub">Employees: '+M.emps.length+' \u2022 Days in month: '+M.dim+'</div></div>';
   const sel={att:new Set(SEL.att),reg:SEL.reg}; if(io()&&M.hasInOut&&!cmp()){sel.att.add('In');sel.att.add('Out')}else{sel.att.delete('In');sel.att.delete('Out')}
   $('#mionote').textContent=!M.hasInOut?'No In/Out times in this month.':(cmp()?'Compress = YES hides In/Out.':'');
-  $('#mtx').style.display='none';
+  $('#mtx').style.display='none';$('#rvw').style.display=TAB==='reg'?'':'none';$('#msendpf').style.display=TAB==='reg'&&view()==='pfesi'?'':'none';
   if(TAB==='att'){M.miniMode=true;BB.setCompress(cmp());try{setPv('<section class="bp-sec land">'+head('ATTENDANCE &amp; OT')+BB.bbAttSectionHtml(M,sel)+'</section>')}finally{BB.setCompress(false);M.miniMode=false}}
-  else if(TAB==='reg'){setPv('<section class="bp-sec land">'+head('SALARY REGISTER')+BB.bbRegSectionHtml(M,sel)+'</section>')}
+  else if(TAB==='reg'){if(view()==='pfesi')setPv(pfEsiHtml(M,'noatt'));else{const MV=view()==='noatt'?fltM(M):M;setPv('<section class="bp-sec land">'+head('SALARY REGISTER')+BB.bbRegSectionHtml(MV,sel)+'</section>')}}
   else if(TAB==='bill'){setPv(BB.bbRenderPrint(M,sel))}
   else{setPv(BB.flHtml(TAB,M));$('#mtx').style.display=TAB==='epf'?'':'none'}};
- const load=async()=>{try{pickedMonth();$('#bpv').innerHTML='<div class="mut" style="color:#555">Loading…</div>';const c=$('#bc').value;const d=await exportFor(c);
+ const load=async()=>{try{pickedMonth();$('#bpv').innerHTML='<div class="mut" style="color:#555">Loading…</div>';const c=$('#bc').value;const d=await getD(c);
    M=BB.bbModelFromExport(d,c?Number(c):null);if(!SEL){SEL=BB.bbDefaultSel(M,false);ALLSEL=BB.bbDefaultSel(M,true);panel()}
    if(!M.emps.length){$('#bph').textContent='';$('#bpv').innerHTML='<div class="mut" style="color:#555">No employees found for this selection. Open the month first (Months page).</div>';M=null;return}render()}catch(e){M=null;$('#bpv').innerHTML='<div class="mut" style="color:#9c0006">'+esc(cleanErr(e.message||String(e)))+'</div>'}};
  const hideCols=(wb,sel)=>{const all={att:new Set([...BB.BB_ATT_STATIC.map(c=>c.id),...BB.BB_ATT_SUM.map(c=>c.id)]),reg:new Set(BB.BB_REG_COLS.map(c=>c.id))};const norm=x=>String(x).trim().toLowerCase();
@@ -2464,22 +2559,32 @@ const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll
    for(let r=1;r<=12&&!hr;r++){ws.getRow(r).eachCell(c=>{if(norm(c.value&&c.value.richText?c.value.richText.map(t=>t.text).join(''):(c.value&&c.value.result!==undefined?c.value.result:c.value))==='employee id')hr=r})}
    if(!hr)return;ws.getRow(hr).eachCell((c,ci)=>{const t=norm(c.value&&c.value.richText?c.value.richText.map(x=>x.text).join(''):c.value);if(idsAll.has(t)&&!idsOn.has(t))ws.getColumn(ci).hidden=true})})};
  const run=async f=>{try{pickedMonth();SEL=readSel();await f($('#bc').value)}catch(e){toast(cleanErr(e.message||String(e)),true)}};
- const dl1=async c=>{if(!needX())return;const d=await exportFor(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);
+ const dl1=async c=>{if(!needX())return;const d=await getD(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);
   const wb=await BB.bbBuildWorkbook(m,{inOut:io()&&m.hasInOut});hideCols(wb,SEL);const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Monthly Billing '+BB.MONFULL[m.mi]+' - '+(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+'.xlsx')};
  const dl2=c=>dlAttendance(c,cmp(),SEL.att,io());
  const dl3=c=>dlRegister(c,SEL.reg,wb=>hideCols(wb,SEL));
- const dlFill=async c=>{if(!needX())return;const d=await exportFor(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);const wb=await BB.flBuildXlsx(TAB,m);const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+(TAB==='epf'?' - EPF FILLING':' - ESI FILLING')+'.xlsx')};
- $('#mtx').onclick=()=>run(async c=>{const d=await exportFor(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!BB.epfRows(m).length)return toast('No PF members to export for this selection',true);BB.bbDown(new Blob([BB.flTxt(m)],{type:'text/plain;charset=utf-8'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+' - EPF FILLING.txt')});
- const dlPlain=async(c,only)=>{if(!needX())return;const d=await exportFor(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);const sel={att:new Set(SEL.att),reg:SEL.reg};if(io()&&m.hasInOut&&!cmp()){sel.att.add('In');sel.att.add('Out')}else{sel.att.delete('In');sel.att.delete('Out')}m.miniMode=true;BB.setCompress(cmp());let wb;try{wb=await BB.bbBuildPlainWorkbook(m,sel,only)}finally{BB.setCompress(false)}const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+(only?(only[0]==='att'?' - ATTENDANCE':' - SALARY REGISTER'):' - MONTHLY BILLING')+'.xlsx')};
+ const dlFill=async c=>{if(!needX())return;const d=await getD(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);const wb=await BB.flBuildXlsx(TAB,m);const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+(TAB==='epf'?' - EPF FILLING':' - ESI FILLING')+'.xlsx')};
+ $('#mtx').onclick=()=>run(async c=>{const d=await getD(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!BB.epfRows(m).length)return toast('No PF members to export for this selection',true);BB.bbDown(new Blob([BB.flTxt(m)],{type:'text/plain;charset=utf-8'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+' - EPF FILLING.txt')});
+ const dlPlain=async(c,only)=>{if(!needX())return;const d=await getD(c);let m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);if(only&&only[0]==='reg'&&view()==='noatt'){m=fltM(m);if(!m.emps.length)return toast('No employees with attendance',true)}const sel={att:new Set(SEL.att),reg:SEL.reg};if(io()&&m.hasInOut&&!cmp()){sel.att.add('In');sel.att.add('Out')}else{sel.att.delete('In');sel.att.delete('Out')}m.miniMode=true;BB.setCompress(cmp());let wb;try{wb=await BB.bbBuildPlainWorkbook(m,sel,only)}finally{BB.setCompress(false)}const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+(only?(only[0]==='att'?' - ATTENDANCE':' - SALARY REGISTER'):' - MONTHLY BILLING')+'.xlsx')};
+ const dlPfEsi=async c=>{if(!needX())return;const d=await getD(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);const wb=await bbPfEsiWorkbook(m,'noatt');const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+' - '+BB.MONFULL[m.mi]+' '+m.year+' - PF-ESI CHECK.xlsx')};
  const dlMain=()=>TAB==='att'?dl2:(TAB==='reg'?dl3:dl1);
  const dlMini=()=>TAB==='att'?(c=>dlPlain(c,['att'])):(TAB==='reg'?(c=>dlPlain(c,['reg'])):(TAB==='bill'?(c=>dlPlain(c,null)):dlFill));
- $('#mdl').onclick=()=>run(mode==='mini'?dlMini():(TAB==='epf'||TAB==='esi'?dlFill:dlMain()));
+ $('#mdl').onclick=()=>run(TAB==='reg'&&view()==='pfesi'?dlPfEsi:(TAB==='reg'&&view()==='noatt'?(c=>dlPlain(c,['reg'])):mode==='mini'?dlMini():(TAB==='epf'||TAB==='esi'?dlFill:dlMain())));
  const _old=()=>run(TAB==='att'?dl2:(TAB==='reg'?dl3:(TAB==='bill'?dl1:dlFill)));
  $('#mtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{TAB=b.dataset.t;$('#mtabs').querySelectorAll('button').forEach(x=>x.className='b l');b.className='b g';render();openPv()});
- $('#mcmp').onchange=render;$('#min').onchange=render;
+ $('#rview').onchange=render;$('#mcmp').onchange=render;$('#min').onchange=render;
  $('#bc').onchange=load;$('#mp').onchange=()=>{pickedMonth();load()};$('#bsh').onclick=load;
  $('#hap').onclick=()=>{SEL=readSel();render();$('#hmsg').textContent='Applied — the preview and downloads now use the ticked headers.'};
  $('#hall').onclick=()=>{SEL=ALLSEL?{att:new Set(ALLSEL.att),reg:new Set(ALLSEL.reg)}:SEL;panel();render();$('#hmsg').textContent='All headers ticked.'};
+ const sendMini=async c=>{const d=await getD(c);const cid=c?Number(c):null;const emps=(d.emps||[]).filter(e=>!cid||e.contractor_id===cid);if(!emps.length)return toast('No employees for this selection',true);
+  const ids=new Set(emps.map(e=>e.contractor_id));const dd=Object.assign({},d,{emps:emps,contractors:(d.contractors||[]).filter(x=>ids.has(x.id)),terms:(d.terms||[]).filter(t=>ids.has(t.contractor_id))});
+  PENDING_UP={d:dd,file:'Main Payroll \u00b7 '+(dd.contractors.length===1?dd.contractors[0].name:'ALL CONTRACTORS'),month:d.month,cons:dd.contractors,sent:true};await go('mini')};
+ const sendPf=async c=>{if(!needX())return;const d=await getD(c);const m=BB.bbModelFromExport(d,c?Number(c):null);if(!m.emps.length)return toast('No employees for this selection',true);
+  const r=await bbPfEsiHandoff(m);if(!r.n)return toast('No employees with attendance',true);
+  try{localStorage.setItem('cp_pfesi_handoff',JSON.stringify({ts:Date.now(),name:'PF-ESI CHECK '+BB.MONFULL[m.mi]+' '+m.year+' - '+(m.isAll?'ALL CONTRACTORS':BB.bbDisplayName(m.con))+'.xlsx',b64:r.b64,n:r.n}))}catch(e){return toast('Could not hand over the file - use Download Excel instead',true)}
+  toast('Sent '+r.n+' employees - opening PF-ESI CHECK');setTimeout(()=>{try{(window.top||window).location.href=PFESI_URL}catch(e){window.open(PFESI_URL,'_blank')}},600)};
+ if($('#msend'))$('#msend').onclick=()=>run(sendMini);$('#msendpf').onclick=()=>run(sendPf);
+
  if(mode==='mini'){ $('#mprw').style.display='inline-flex';
   const KEY='cpMiniHeaders';
   const saveSel=()=>{try{localStorage.setItem(KEY,JSON.stringify({att:[...SEL.att],reg:[...SEL.reg]}))}catch(e){}};
@@ -2491,6 +2596,20 @@ const PAYMODE=async(mode)=>{ const TT=mode==='main'?'Main Payroll':'Mini Payroll
   const _l=load; const _origRender=render;
   $('#mprint').onclick=()=>{if(!M)return toast('Load a month first',true);const old=document.title;document.title=(M.isAll?'ALL CONTRACTORS':BB.bbDisplayName(M.con))+' - '+TAB.toUpperCase()+' - '+M.monthLabel;window.__MINI_PRINT=true;document.body.classList.add('bb-printing');window.print();setTimeout(()=>{document.title=old;window.__MINI_PRINT=false;document.body.classList.remove('bb-printing')},800)};
   setTimeout(()=>{ if(M&&$('#mrem').checked&&loadSel()){ const set=SEL; document.querySelectorAll('#hpn input[data-id]').forEach(x=>{x.checked=set[x.dataset.k].has(x.dataset.id)}); render() } },1500);
+ }
+
+ if(mode==='mini'){
+  const allCons=$('#bc').innerHTML;
+  const setUp=(u)=>{UP=u;SEL=null;ALLSEL=null;
+   if(u){$('#bc').innerHTML='<option value="">All contractors</option>'+u.cons.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');$('#mp').disabled=true;
+    $('#upst').innerHTML='<span class="tag ok" style="padding:4px 12px">'+(u.sent?'\u2714 Received from ':'')+esc(u.file)+' \u00b7 '+esc(new Date(u.month+'T00:00:00Z').toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'}))+' \u00b7 '+u.d.emps.length+' employees</span>';$('#upx').style.display='';$('#upm').style.display='none';UPNOTE=()=>'Source: uploaded Monthly Billing file'}
+   else{$('#bc').innerHTML=allCons;$('#mp').disabled=false;$('#upst').textContent='Live data from Payroll';$('#upx').style.display='none';$('#upm').style.display='';UPNOTE=()=>''}
+   load()};
+  $('#upb').onclick=()=>$('#upf').click();
+  $('#upf').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f||!needX())return;try{setUp(await bbParseBilling(f))}catch(e){toast(cleanErr(e.message||String(e)),true)}};
+  $('#upx').onclick=()=>setUp(null);
+  $('#mp').addEventListener('change',()=>{if(UP)toast('Using the uploaded file - remove it to use live data',true)});
+  if(PENDING_UP){const u=PENDING_UP;PENDING_UP=null;setUp(u);return}
  }
  load()};
 VIEWS.main=()=>PAYMODE('main');VIEWS.mini=()=>PAYMODE('mini');
