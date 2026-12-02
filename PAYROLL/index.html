@@ -2626,7 +2626,7 @@ VIEWS.empctc=async()=>{
   const d=e._d,c=calc(e,mode),rv=d.revisions||[],sp=d.spells||[],last=rv[0],nm=mode==='Day'?'Per day':mode==='Month'?'Per month':'Per year';
   const old=document.querySelector('.modal.ctcm');if(old&&old.parentNode)old.parentNode.removeChild(old);
   const noRate=e.basic==null;
-  const m=modal(`<style>.ctcbox{width:90vw!important;max-width:90vw!important;max-height:88vh!important}</style>
+  const m=modal(`<style>.ctcbox{width:90vw!important;max-width:90vw!important;max-height:88vh!important}.ctcbox .rvt th{background:#3f73bd!important;color:#fff!important}.ctcbox tr.ct td{background:#bdd5f3!important;color:#0b2250!important;font-weight:700}.ctcbox tr.ce td{background:#d7e6fa!important;color:#0b2250!important;font-weight:700}.ctcbox tr.cn td{background:#3f73bd!important;color:#fff!important;font-weight:700}</style>
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0">${esc(e.name)} <small style="font-weight:400">(${esc(e.emp_id)})</small></h2><div class="mut">${esc(e.contractor)} - ${esc(e.grp)} - ${esc(e.gender)} - ${esc(e.designation||'')} - <b>${esc(e.pay_type)}-wage</b></div></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap">${['Day','Month','CTC'].map(k=>`<button class="b ${k===mode?'g':'l'}" data-m="${k}">${k==='CTC'?'CTC (yearly)':k==='Day'?'Per day':'Per month ('+dim()+' days)'}</button>`).join('')}<button class="b" id="cxm">Close</button></div></div>
   <div class="row" style="margin:8px 0;gap:8px;flex-wrap:wrap"><span class="tag ok">Experience ${Number(e.experience).toFixed(2)} yrs - ${BN[band(Number(e.experience))]}</span><span class="tag">Joined ${fdt(e.doj)}</span><span class="tag ${sp.length>1?'warn':''}">${sp.length>1?'Rejoined (spell '+sp.length+')':'Continuous service'}</span><span class="tag ${e.ot?'ok':'warn'}">OT eligible: ${e.ot?'Yes':'No'}</span><span class="tag ${e.paid_wo?'ok':'warn'}">Paid weekly off: ${e.paid_wo?'Yes':'No'}</span><span class="tag">PF ${e.pf?'Yes':'No'} - ESI ${e.esi?'Yes':'No'}</span>${last?`<span class="tag warn">Last revised ${fdt(last.effective_from)}</span>`:''}</div>
@@ -2634,16 +2634,16 @@ VIEWS.empctc=async()=>{
   <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px"><div>
    <table class="rvt"><tr><th style="text-align:left">Component</th><th>${nm}</th></tr>
     <tr><td style="text-align:left">Basic pay</td><td>${nf(c.b)}</td></tr><tr><td style="text-align:left">HRA</td><td>${nf(c.h)}</td></tr><tr><td style="text-align:left">Incentive</td><td>${nf(c.i)}</td></tr>
-    <tr style="font-weight:700"><td style="text-align:left">Gross salary</td><td>${nf(c.g)}</td></tr>
+    <tr class="ct"><td style="text-align:left">Gross salary</td><td>${nf(c.g)}</td></tr>
     <tr><td style="text-align:left">PF 12% (on Basic)</td><td>${e.pf?nf(c.pf):'Not applicable'}</td></tr><tr><td style="text-align:left">ESIC 0.75% (on Gross)</td><td>${e.esi?nf(c.es):'Not applicable'}</td></tr>
-    <tr style="font-weight:700"><td style="text-align:left">Total deduction</td><td>${nf(c.ded)}</td></tr><tr style="font-weight:700"><td style="text-align:left">Take home</td><td>${nf(c.th)}</td></tr>
+    <tr class="ct"><td style="text-align:left">Total deduction</td><td>${nf(c.ded)}</td></tr><tr class="cn"><td style="text-align:left">Take home</td><td>${nf(c.th)}</td></tr>
     <tr><td style="text-align:left">Employer PF ${(c.epr*100).toFixed(0)}% (on Basic)</td><td>${e.pf?nf(c.pf2):'Not applicable'}</td></tr><tr><td style="text-align:left">Employer ESIC ${(c.esr*100).toFixed(2)}% (on Gross)</td><td>${e.esi?nf(c.es2):'Not applicable'}</td></tr>
-    <tr style="font-weight:700"><td style="text-align:left">Gross + employer PF + ESIC</td><td>${nf(c.s1)}</td></tr>
+    <tr class="ct"><td style="text-align:left">Gross + employer PF + ESIC</td><td>${nf(c.s1)}</td></tr>
     <tr><td style="text-align:left">Service charge - ${c.sm==='percent_gross'?(c.sr*100).toFixed(2)+'% of Gross':c.sm==='per_man_day'?'Rs '+c.sr+' per man-day (contractor)':'none for this contractor'}</td><td>${nf(c.sv)}</td></tr>
     <tr><td style="text-align:left">Van - ${c.vb==='per_day'?'per day, Rs <input id="cvan" type="number" min="0" step="1" value="'+c.vr+'" style="width:70px"> (editable)':c.vb==='per_man_day'?'per man-day, Rs '+c.vr+' (contractor)':'no van'}</td><td>${nf(c.vn)}</td></tr>
-    <tr style="font-weight:700"><td style="text-align:left">Total before GST</td><td>${nf(c.s2)}</td></tr>
+    <tr class="ce"><td style="text-align:left">Total before GST</td><td>${nf(c.s2)}</td></tr>
     <tr><td style="text-align:left">GST ${(c.gr*100).toFixed(0)}%</td><td>${nf(c.gst)}</td></tr>
-    <tr style="font-weight:700;background:#fff7d6"><td style="text-align:left;color:#0b2250">CTC (all charges and GST)</td><td style="color:#0b2250">${nf(c.ctc)}</td></tr></table>
+    <tr class="cn"><td style="text-align:left">CTC (all charges and GST)</td><td>${nf(c.ctc)}</td></tr></table>
    <div class="mut" style="margin-top:6px">${e.pay_type==='Daily'?'Daily-wage: the rate on file is per day. Month = rate x '+dim()+' days; CTC = Month x 12.':'Monthly-wage: the rate on file is per month. Day = month / '+dim()+'; CTC = month x 12.'} Rate as on ${fdt($('#ca').value||ASOF)}.</div></div>
   <div><div class="sect">Service history</div><table class="rvt"><tr><th>#</th><th>Joined</th><th>Status</th></tr>${sp.map(s=>`<tr><td>${s.no}</td><td>${fdt(s.doj)}</td><td>${s.relieving?'Left '+fdt(s.relieving)+(s.reason?' - '+esc(s.reason):''):'Working'}</td></tr>`).join('')||'<tr><td colspan="3" class="mut">No service history.</td></tr>'}</table>
    <div class="sect" style="margin-top:12px">Revisions <button class="b l" id="cra" style="margin-left:8px;padding:2px 10px">All revisions (${rv.length})</button></div>
@@ -2664,8 +2664,8 @@ VIEWS.empctc=async()=>{
 /* ===== Salary Structure: wage structure per contractor/group (view + edit). Basic/HRA/Incentive feed the Salary Card ===== */
 window.salStructCalc=(x,s)=>{ // x: {basic,hra,incentive,van} per day; s: settings {epfE,esiE,epfR,esiR,gst,smode,srate,days,oth,grp,hrs,mult}
  const B=Number(x.basic)||0,H=Number(x.hra)||0,I=Number(x.incentive)||0,V=Number(x.van)||0,g=B+H+I;
- const pfE=B*s.epfE,esE=g*s.esiE,ded=pfE+esE,net=g-ded,pfR=B*s.epfR,esR=g*s.esiR,s1=g+pfR+esR;
- const sv=s.smode==='percent_gross'?g*s.srate:s.smode==='per_man_day'?s.srate:0,s2=s1+sv+V,gst=s2*s.gst,inc=s2+gst;
+ const R0=Math.round,pfE=R0(B*s.epfE),esE=R0(g*s.esiE),ded=pfE+esE,net=g-ded,pfR=R0(B*s.epfR),esR=R0(g*s.esiR),s1=g+pfR+esR;
+ const sv=R0(s.smode==='percent_gross'?g*s.srate:s.smode==='per_man_day'?s.srate:0),s2=s1+sv+V,gst=R0(s2*s.gst),inc=s2+gst;
  const grp=String(s.grp||'').trim(),otr=!B?0:grp==='12 HR Migrant'?0:grp==='Migrant'?g/s.hrs:B/s.hrs*s.mult;
  return {B,H,I,g,pfE,esE,ded,net,pfR,esR,s1,sv,V,s2,gst,inc,otr,ota:otr*s.oth,pm:inc*s.days}};
 VIEWS.salstruct=async()=>{
