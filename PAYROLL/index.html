@@ -1013,7 +1013,7 @@ VIEWS.dashboard=async()=>{
   const dim=new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate();
   const rl=X.rules||{},hpd=Number(rl.day_hours)||8,div=Number(rl.monthly_ot_fixed_days)||26,otm=Number(rl.ot_multiplier_non_migrant)||1.5,hx=Number(rl.holiday_premium_basic_x)||2;
   const terms=Object.fromEntries((X.terms||[]).map(t=>[t.contractor_id,t]));
-  const by={};const Z=()=>({mp:0,fp:0,ma:0,fa:0,off:0,ne:0,pay:0,ot:0,eb:0,gx:0,wm:0,wf:0,oh:0,xo:0,xn:0,xw:0,xc:0,x12:0});const U=window._dmode==='ultra';
+  const by={};const VANR=100;const Z=()=>({vn:0,mp:0,fp:0,ma:0,fa:0,off:0,ne:0,pay:0,ot:0,eb:0,gx:0,wm:0,wf:0,oh:0,xo:0,xn:0,xw:0,xc:0,x12:0});const U=window._dmode==='ultra';
   const T=Z();let any=0,abs7=0,pend=0;
   if(U){CACHE.ex=CACHE.ex||{};try{await Promise.all(days.filter(x=>!CACHE.ex[x]).map(async x=>{CACHE.ex[x]=(await call(P('mandays_ultra_day',{p_date:x})))||[]}))}catch(_){}}
   for(const dY of days){const dn=Number(dY.slice(8)),isSun=new Date(dY+'T00:00:00Z').getUTCDay()===0,LASTD=dY===d;
@@ -1026,7 +1026,7 @@ VIEWS.dashboard=async()=>{
    const dayB=mon?b/dim:b,dayH=mon?h/dim:h;const mig=e.grp==='Migrant'||e.grp==='12 HR Migrant';
    const otFull=mig?(((mon?(b+h)/div:b+h)+inc)/hpd):((mon?b/div:b)/hpd*otm);
    const otRate=(e.grp==='12 HR Migrant'||e.ot_applicable===false)?0:otFull;
-   if(code==='P'||code==='HD'){add(f?'fp':'mp');const k=code==='HD'?.5:1;const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P')?(Number(e.sunday_rate)||0):0;
+   if(code==='P'||code==='HD'){add(f?'fp':'mp');const k=code==='HD'?.5:1;if(e.van_basis&&e.van_basis!=='none')sum('vn',k);const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P')?(Number(e.sunday_rate)||0):0;
     if(U&&e.grp==='12 HR Migrant')sum('x12',.5);sum('oh',ot);sum('pay',wage+otp+sun);sum(f?'wf':'wm',wage+otp+sun);sum('ot',otp);sum('gx',wage+otp+sun);sum('eb',dayB*k)}
    else if(code==='NH/PH'){add('off');if(ot>0){sum('oh',ot);const hp=dayB/hpd*hx*ot;sum('pay',hp);sum(f?'wf':'wm',hp);sum('ot',hp);sum('gx',hp)}}
    else if(code==='OFF')add('off');
@@ -1054,7 +1054,8 @@ VIEWS.dashboard=async()=>{
    ${U?`<div class="dl"><span>Paid weekly OFF days <span class="hint">Paid Weekly Off = Yes</span></span><b>${q1(T.xo)}</b></div><div class="dl"><span>NH / PH paid days <span class="hint">eligible, not forfeited</span></span><b>${q1(T.xn)}</b></div><div class="dl"><span>Worked on NH / PH <span class="hint">+1 each</span></span><b>${q1(T.xw)}</b></div><div class="dl"><span>Comp-off earned <span class="hint">full Sun–Sat week, all 7 days P</span></span><b>${q1(T.xc)}</b></div><div class="dl"><span>12 HR Migrant extra <span class="hint">each present day counts 1.5</span></span><b>${q1(T.x12)}</b></div>`:''}
    <div class="dl hi"><span>Total mandays <span class="hint">${P1} + ${q1(T.oh/hpd)}${U?` + ${q1(T.xo+T.xn+T.xw+T.xc+T.x12)}`:''}</span></span><b>${q1(MD(T))}</b></div></div>
    <div class="dbx"><h3>Manual entries</h3>
-   <div class="dl"><span>Per day van amount <span class="hint">₹ for the day</span></span><input class="n" type="number" min="0" id="mvd"></div>
+   <details class="dsv"><summary class="dl"><span>Van (automatic) <span class="hint">₹${VANR} × ${q1(T.vn)} van man-days · employees with Van basis set · click to expand</span></span><b>${fmt(T.vn*VANR)}</b></summary>${rows.map(r=>`<div class="dl sub"><span>${esc(r.name)} <span class="hint">${q1(r.vn)} van man-days</span></span><b>${fmt(r.vn*VANR)}</b></div>`).join('')}</details>
+   <div class="dl"><span>Extra per day van amount <span class="hint">₹ for the day</span></span><input class="n" type="number" min="0" id="mvd"></div>
    <details class="dsv"><summary class="dl"><span>Per man-day van <span class="hint">₹ per head × <b id="mvh">${P1}</b> present · click to expand</span></span><span onclick="event.stopPropagation();event.preventDefault()" class="vr"><b id="mvt">-</b><input class="n" type="number" min="0" id="mvm" placeholder="Rate"></span></summary><div id="mvb"></div></details>
    <div class="dl hi"><span>Total van expense</span><b id="tvan">-</b></div>
          <div class="dl"><span>Other cost (₹)</span><input class="n" type="number" min="0" id="mo"></div>
@@ -1066,7 +1067,7 @@ VIEWS.dashboard=async()=>{
   if(MODEV){const db=$('#dbody');db.innerHTML=db.innerHTML.replace(/Present today/g,'Present (person-days)').replace(/Absent today/g,'Absent (person-days)').replace(/Today's mandays/g,'Month mandays').replace(/Today's pay/g,'Month pay').replace(/Total spend today/g,'Total spend (month)').replace(/Pay today/g,'Pay (month)').replace(/OT hours today/g,'OT hours (month)').replace(/>Present today</g,'>Present<').replace(/Day expenses by contractor/g,'Month expenses by contractor').replace(/for the day/g,'for the month').replace(/Per head cost/g,'Cost per person-day').replace(/Total company spend/g,'Total company spend (month)')}
   const M=Object.assign({vd:'',vm:'',tea:'',oth:'',othl:'',tins:''},LS(MK)||{});
   const ids={mvd:'vd',mvm:'vm',mo:'oth',mt:'tins'};Object.entries(ids).forEach(([i,k])=>$('#'+i).value=M[k]);
-  const calc=()=>{const g=i=>Number($('#'+i).value)||0;const van=g('mvd')+g('mvm')*P1;const spend=T.pay+PF+ES+van+g('mo')+(($('#msv')&&$('#msv').checked)?SV:0);const tins=g('mt');
+  const calc=()=>{const g=i=>Number($('#'+i).value)||0;const van=T.vn*VANR+g('mvd')+g('mvm')*P1;const spend=T.pay+PF+ES+van+g('mo')+(($('#msv')&&$('#msv').checked)?SV:0);const tins=g('mt');
    if($('#kspend'))$('#kspend').textContent=fmt(spend);$('#mvt').textContent=fmt(g('mvm')*P1);$('#mvb').innerHTML=rows.map(r=>`<div class="dl" style="padding-left:26px"><span>${esc(r.name)} <span style="color:#9fb3dc;font-size:11px">${r.mp+r.fp} present</span></span><b>${fmt(g('mvm')*(r.mp+r.fp))}</b></div>`).join('');$('#tvan').textContent=fmt(van);$('#tspend').textContent=fmt(spend);$('#thead').textContent=P1?fmt(spend/P1):'-';$('#ttin').textContent=tins?'₹ '+(spend/tins).toFixed(3):'no cans produced'};
   Object.keys(ids).forEach(i=>$('#'+i).oninput=()=>{const o={};Object.entries(ids).forEach(([ii,k])=>o[k]=$('#'+ii).value);LW(MK,o);calc()});
   $('#msv').checked=LS(MK+'|sv')!==false;$('#msv').onchange=()=>{LW(MK+'|sv',$('#msv').checked);calc()};
