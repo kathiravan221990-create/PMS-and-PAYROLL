@@ -28,6 +28,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://axnxhqcvevviwnncplwt.supabase.co" crossorigin><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script async src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <style>
+.tas{position:absolute;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:50;overflow:hidden;font-weight:700;font-size:14px}.tas div{padding:9px 12px;cursor:pointer;white-space:nowrap}.tas div:hover,.tas div.on{background:#f3d36b}
 :root{--bg:#07173a;--bg2:#0b2250;--panel:#0f2d63;--panel2:#143a78;--gold:#d9b341;--gold2:#f0cf6a;--cell:#fff5c9;--cell2:#fdeeb0;--ink:#000;--lt:#e8eefc;--line:#c9b25a;--ok:#0b6b3a;--bad:#a4161a;--warn:#8a5200}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--lt)}
@@ -478,6 +479,7 @@ function monthStart(s){return s.slice(0,7)+'-01'}
 #calov .t .dot{width:12px;height:12px;border-radius:50%}#calov .t .v{font-size:26px;font-weight:800;line-height:1}#calov .t .k{font-size:12px;font-weight:600;opacity:.9}
 #calov .ld{text-align:center;padding:60px 0;font-weight:700}
 #calov .sw{position:relative;margin-left:auto;order:99;display:flex;gap:6px;align-items:center}#calov .csq{width:240px;padding:8px 12px;border-radius:10px;font:inherit;font-weight:600;font-size:14px;border:1px solid #c9b25a;background:#fff5c9;color:#000}#calov .cclr{font-size:13px}
+.asg{position:absolute;top:100%;left:0;min-width:320px;max-height:300px;overflow:auto;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:50;font-weight:700;font-size:14px;margin-top:2px}.asg div{padding:8px 12px;cursor:pointer;white-space:nowrap}.asg div.on,.asg div:hover{background:#f0cf6a}.asg small{font-size:11px;color:#555;font-weight:600;margin-left:6px;-webkit-text-fill-color:#555}.asg .no{cursor:default;color:#777}
 #calov .csg{position:absolute;top:44px;left:0;width:300px;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:5;overflow:hidden;font-weight:700;font-size:14px}#calov .csg div{padding:9px 12px;cursor:pointer}#calov .csg div.on,#calov .csg div:hover{background:#f0cf6a}#calov .csg small{display:inline;font-size:11px;color:#555;font-weight:600;margin-left:6px;-webkit-text-fill-color:#555}#calov .csg .no{cursor:default;color:#777}
 /* dark */
 #calov.dk .cm{background:linear-gradient(160deg,#10306b,#0a2250);border:1px solid #d9b341;box-shadow:0 30px 80px #000c;color:#e8eefc}
@@ -763,8 +765,19 @@ VIEWS.attendance=async()=>{
   CONTRACTORS=data.by_contractor;const cur=window._ac||'';$('#ac').innerHTML='<option value="">— choose —</option><option value="all" '+(cur==='all'?'selected':'')+'>All contractors</option>'+data.by_contractor.map(c=>`<option value="${c.contractor_id}" ${String(c.contractor_id)===String(cur)?'selected':''}>${esc(c.name)} (${c.heads})</option>`).join('');return true};
  await loadC();
  $('#ad').onchange=async()=>{window._ad=$('#ad').value;CUR_MONTH=monthStart($('#ad').value);await loadC();loadDay();loadHC()};
- $('#ac').onchange=()=>{window._ac=$('#ac').value;loadDay()};$('#ar').onclick=()=>{loadDay();loadHC()};$('#adl').onclick=async()=>{CUR_MONTH=monthStart($('#ad').value);const c=$('#ac').value;try{await dlAttendance(c&&c!=='all'?c:'',true)}catch(e){toast(cleanErr(e.message||String(e)),true)}};$('#as').oninput=()=>loadDay(true);
+ $('#ac').onchange=()=>{window._ac=$('#ac').value;loadDay()};$('#ar').onclick=()=>{loadDay();loadHC()};$('#adl').onclick=async()=>{CUR_MONTH=monthStart($('#ad').value);const c=$('#ac').value;try{await dlAttendance(c&&c!=='all'?c:'',true)}catch(e){toast(cleanErr(e.message||String(e)),true)}};{const si=$('#as'),lb=si.parentNode;lb.style.position='relative';const sg=document.createElement('div');sg.className='asg';sg.hidden=true;lb.appendChild(sg);let hi=-1,SL=[];
+  const hide=()=>{sg.hidden=true;hi=-1};
+  const show=()=>{const q=si.value.trim().toLowerCase();if(!q||!DATA||!DATA.r){hide();return}
+   SL=DATA.r.rows.filter(x=>x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)).slice(0,12);
+   sg.innerHTML=SL.length?SL.map((x,k)=>`<div data-k="${k}" class="${k===hi?'on':''}">${esc(x.emp_id)} &middot; ${esc(x.name)}<small>${esc(((CONTRACTORS||[]).find(c=>c.contractor_id===x.contractor_id)||{}).name||x.contractor||'')}</small></div>`).join(''):'<div class="no">No match</div>';sg.hidden=false};
+  const pickS=x=>{si.value=x.emp_id;hide();loadDay(true)};
+  si.oninput=async()=>{if(!$('#ac').value){$('#ac').value='all';window._ac='all'}await loadDay(true);show()};
+  si.onkeydown=e=>{if(sg.hidden||!SL.length)return;if(e.key==='ArrowDown'){hi=Math.min(SL.length-1,hi+1);show();e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(0,hi-1);show();e.preventDefault()}else if(e.key==='Enter'&&hi>=0){pickS(SL[hi]);e.preventDefault()}else if(e.key==='Escape')hide()};
+  sg.onmousedown=e=>{const d=e.target.closest('div[data-k]');if(!d)return;e.preventDefault();pickS(SL[+d.dataset.k])};
+  si.onblur=()=>setTimeout(hide,150);si.onfocus=()=>{if(si.value)show()}}
+ 
  let DATA=null,PEND={},SEL=new Set(),RULES=null;
+ autoSuggest($('#as'),()=>DATA?DATA.r.rows.map(x=>({v:x.emp_id,l:x.emp_id+' \u00b7 '+x.name})):[],v=>{$('#as').value=v;loadDay(true)});
  async function loadDay(keep){const c=$('#ac').value;if(!c){$('#ab').innerHTML='<span class="mut">Choose a contractor (or All contractors).</span>';return}
   const d=$('#ad').value,m=monthStart(d),dn=Number(d.slice(8));
   if(!keep||!DATA||DATA.m!==m||DATA.c!==c){const r=await call(P('attendance_get',{p_month:m,p_contractor:c==='all'?null:Number(c)}));DATA={m,c,r};PEND={};SEL=new Set();try{const rr=await P('att_rules',{p_month:m});RULES=rr.error?null:rr.data}catch(_){RULES=null}}
@@ -772,7 +785,7 @@ VIEWS.attendance=async()=>{
   const base=x=>{const dd=x.days.find(z=>z.d===dn)||{};return {in:dd.in||'',out:dd.out||'',cd:(dd.manual&&dd.code)||'',rs:dd.reason||'',dd}};
   const cur=x=>Object.assign({},base(x),PEND[x.emp_id]||{});
   const changed=x=>{const b=base(x),p=cur(x);return p.in!==b.in||p.out!==b.out||p.cd!==b.cd||p.rs!==b.rs};
-  const rows=DATA.r.rows.filter(x=>!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q));
+  const exact=q?DATA.r.rows.filter(x=>x.emp_id.toLowerCase()===q):[];const rows=exact.length?exact:DATA.r.rows.filter(x=>!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q));
   const allSel=rows.length&&rows.every(x=>SEL.has(x.emp_id));
   const counts=()=>{const n=DATA.r.rows.filter(changed).length;const e=$('#bn');if(e)e.textContent=SEL.size+' selected · '+n+' unsaved change(s)'};
   $('#ab').innerHTML=`${lock?'':`<div class="row noprint bulk"><b style="color:#f0cf6a">${I('users')} Bulk entry</b>
@@ -781,7 +794,7 @@ VIEWS.attendance=async()=>{
   <button class="b" id="ba">${bt('check','Apply to selected')}</button><button class="b l" id="bc">${bt('x','Clear selected')}</button>
   <button class="b l" id="bsa">${bt('plus','Select all shown')}</button><button class="b l" id="bsn">Select none</button><span class="mut" id="bn"></span></div>`}
   <div class="row noprint" style="margin:0 0 6px;gap:2px;align-items:center">${LEGEND}<span class="ac ac-OT">1.5</span> <span class="mut">OT hours</span></div><div class="scroll"><table><tr><th><input type="checkbox" id="sa" ${allSel?'checked':''} ${lock?'disabled':''}></th><th>ID</th><th>Name</th>${c==='all'?'<th>Contractor</th>':''}<th>Group</th><th>In</th><th>Out</th>${edit?'<th>Manual code</th><th>Reason</th>':''}<th>Result</th><th>OT</th></tr>
-  ${rows.map(x=>{const b=base(x),p=cur(x),dd=b.dd,cl=changed(x)?' pd':'';const con=(CONTRACTORS.find(k=>k.contractor_id===x.contractor_id)||{}).name||'';return `<tr data-e="${x.emp_id}"><td><input type="checkbox" class="sel" ${SEL.has(x.emp_id)?'checked':''} ${lock?'disabled':''}></td><td>${x.emp_id}</td><td>${esc(x.name)}${x.review_required?' <a class="tag warn" data-rv="'+x.emp_id+'" style="cursor:pointer;text-decoration:underline" title="Click to open this employee, check the details and update">review &rsaquo;</a>':''}</td>${c==='all'?`<td>${esc(con)}</td>`:''}<td>${esc(x.grp)}</td>
+  ${rows.map(x=>{const b=base(x),p=cur(x),dd=b.dd,cl=changed(x)?' pd':'';const con=(CONTRACTORS.find(k=>k.contractor_id===x.contractor_id)||{}).name||'';return `<tr data-e="${x.emp_id}"><td><input type="checkbox" class="sel" ${SEL.has(x.emp_id)?'checked':''} ${lock?'disabled':''}></td><td>${x.emp_id}</td><td class="nmc" style="cursor:pointer" title="Click to open this employee's month view"><span style="text-decoration:underline dotted">${esc(x.name)}</span>${x.review_required?' <a class="tag warn" data-rv="'+x.emp_id+'" style="cursor:pointer;text-decoration:underline" title="Click to open this employee, check the details and update">review &rsaquo;</a>':''}</td>${c==='all'?`<td>${esc(con)}</td>`:''}<td>${esc(x.grp)}</td>
   <td><input class="tm in${cl}" value="${tmFmt(p.in)}" data-v="${p.in}" inputmode="numeric" placeholder="hhmm" autocomplete="off" ${lock?'disabled':''}></td><td><input class="tm out${cl}" value="${tmFmt(p.out)}" data-v="${p.out}" inputmode="numeric" placeholder="hhmm" autocomplete="off" ${lock?'disabled':''}></td>
   ${edit?`<td><select class="cd${cl}"><option></option>${['P','HD','L','LOP','ESI-L','CO','OFF','NH/PH'].map(k=>`<option ${p.cd===k?'selected':''}>${k}</option>`).join('')}</select></td><td><input class="rs${cl}" style="width:130px" value="${esc(p.rs)}"></td>`:''}
   <td class="rc">${dd.code?`<span class="ac ac-${dd.code.replace(/[^A-Za-z]/g,'')}" title="${esc(ACN[dd.code]||dd.code)}${dd.manual?' (manual)':''}">${dd.code}${dd.manual?' •':''}</span>`:''}</td><td class="ro">${dd.ot?`<span class="ac ac-OT">${dd.ot}</span>`:''}</td></tr>`}).join('')}</table></div>
@@ -822,7 +835,7 @@ VIEWS.attendance=async()=>{
     $('#mvx').onclick=()=>csv(days.map(({i,wd,z})=>({Date:m.slice(0,8)+String(i).padStart(2,'0'),Day:wd,In:z.in?tmFmt(z.in):'',Out:z.out?tmFmt(z.out):'',Code:z.code||'','OT hrs':z.ot||'',Reason:z.reason||''})),'Attendance_'+one.emp_id+'_'+m.slice(0,7)+'.csv');
     $('#mvr').onclick=()=>{const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print',true);w.document.write('<html><head><title>Attendance '+esc(one.emp_id)+'</title><style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:center}th{background:#dce6f5}</style></head><body><h3>'+esc(one.emp_id)+' '+esc(one.name)+' - '+nm(mdt,{month:'long',year:'numeric'})+'</h3>'+box.querySelector('table').outerHTML+'<p>'+box.querySelector('table').parentNode.nextElementSibling.textContent.replace(/([a-z])(\d)/gi,'$1: $2 ')+'</p></body></html>');w.document.close();w.print()}}}
   const ab=$('#ab');
-  ab.onclick=async ev=>{const a=ev.target.closest('[data-rv]');if(!a)return;ev.preventDefault();const r=await call(P('employee_get',{p_emp:a.dataset.rv}));await empForm(r.employee,()=>loadDay(true));
+  ab.onclick=async ev=>{const nc=ev.target.closest('td.nmc');if(nc&&!ev.target.closest('[data-rv]')){const e=nc.closest('tr[data-e]').dataset.e;$('#as').value=e;loadDay(true);return}const a=ev.target.closest('[data-rv]');if(!a)return;ev.preventDefault();const r=await call(P('employee_get',{p_emp:a.dataset.rv}));await empForm(r.employee,()=>loadDay(true));
    setTimeout(()=>{const f=document.getElementById('f_rv');if(f){f.scrollIntoView({block:'center'});f.style.outline='3px solid #e3b23c';f.focus()}},150)};
   ab.onchange=ev=>{const t=ev.target;
    if(t.id==='sa'){rows.forEach(x=>t.checked?SEL.add(x.emp_id):SEL.delete(x.emp_id));ab.querySelectorAll('.sel').forEach(k=>k.checked=t.checked);counts();return}
@@ -1136,6 +1149,19 @@ VIEWS.pending=async()=>{const d=await call(P('pending_ids_list'));
  <table class="clk"><tr><th>ID</th><th>Name</th><th>Contractor</th><th>DOJ</th><th>UAN</th><th>ESI</th><th>Enter</th></tr>${d.map(x=>`<tr data-pe="${x.emp_id}" style="cursor:pointer"><td>${x.emp_id}</td><td>${esc(x.name)}</td><td>${esc(x.contractor)}</td><td>${x.doj}</td><td>${x.uan_pending&&x.pf_applicable?'<span class="tag warn">pending</span>':''}</td><td>${x.esi_pending&&x.esi_applicable?'<span class="tag warn">pending</span>':''}</td><td>${can('employee_edit')?ib('edit','Open and enter',`data-pe="${x.emp_id}"`):''}</td></tr>`).join('')||'<tr><td colspan=7>None pending.</td></tr>'}</table></div>`;
  document.querySelectorAll('tr[data-pe]').forEach(r=>r.onclick=async()=>{const x=await call(P('employee_get',{p_emp:r.dataset.pe}));go('employees');setTimeout(()=>empForm(x.employee,()=>go('pending')),50)})};
 
+/* ===== type-ahead suggestions (shared) ===== */
+function autoSuggest(inp,items,pick){if(!inp||inp._as)return;inp._as=1;const par=inp.parentNode;if(getComputedStyle(par).position==='static')par.style.position='relative';
+ const box=document.createElement('div');box.className='tas';box.hidden=true;par.appendChild(box);let hi=-1,L=[];
+ const hide=()=>{box.hidden=true;hi=-1};
+ const paint=()=>{box.innerHTML=L.map((x,i)=>`<div data-i="${i}" class="${i===hi?'on':''}">${esc(x.l)}</div>`).join('')};
+ const show=()=>{const q=inp.value.trim().toLowerCase();if(!q){hide();return}
+  L=(items()||[]).filter(x=>x.l.toLowerCase().includes(q)&&x.v.toLowerCase()!==q).slice(0,8);if(!L.length){hide();return}hi=-1;paint();box.hidden=false;box.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';box.style.left=inp.offsetLeft+'px';box.style.minWidth=Math.max(inp.offsetWidth,260)+'px'};
+ const choose=i=>{const x=L[i];if(!x)return;hide();pick(x.v,x)};
+ inp.addEventListener('input',show);inp.addEventListener('focus',show);
+ inp.addEventListener('keydown',e=>{if(box.hidden)return;if(e.key==='ArrowDown'){hi=Math.min(hi+1,L.length-1);paint();e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(hi-1,0);paint();e.preventDefault()}else if(e.key==='Enter'&&hi>=0){e.preventDefault();choose(hi)}else if(e.key==='Escape')hide()});
+ box.addEventListener('mousedown',e=>{const d=e.target.closest('div[data-i]');if(d){e.preventDefault();choose(Number(d.dataset.i))}});
+ document.addEventListener('click',e=>{if(e.target!==inp&&!box.contains(e.target))hide()})}
+
 /* revisions */
 VIEWS.revEmp=async()=>{
  $('#main').innerHTML=`<div class="card"><h2>Revisions</h2><div id="rv">Loading…</div></div>`;
@@ -1351,7 +1377,7 @@ async function revisionPage(){
  if($('#ttl'))$('#ttl').innerHTML=I('rev')+' New Rate Revision';
  const cons=[...new Map(RATES.map(x=>[x.contractor_id,x.contractor])).entries()];
  $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="bk">${bt('x','Back to revisions')}</button></div>
- <div class="card"><h2>1. Revision details</h2><div class="fg"><label>Effective from<input type="date" id="rd"></label><label>Note / reason<input id="rn" placeholder="e.g. Annual increment"></label></div></div>
+ <div class="card"><h2>1. Revision details</h2><div class="fg"><label>Effective from<input type="date" id="rd"></label><label>Note / reason<input id="rn" placeholder="e.g. Annual increment"></label></div><div class="mut" style="margin-top:6px">Allowed for any month that is Draft or Calculated (an existing revision on the same date is replaced). Not allowed for a Locked month.</div></div>
  <div class="card"><h2>2. Choose employees</h2><div class="row noprint"><label>Contractor<select id="rc"><option value="">All contractors</option>${cons.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
  <label>Group<select id="rg"><option value="">All</option><option>Non Migrant</option><option>Migrant</option><option>12 HR Migrant</option></select></label>
  <label>Search<input id="rs" placeholder="ID or name"></label>
@@ -1372,6 +1398,7 @@ async function revisionPage(){
   ${rows.map(x=>{const p=cur(x);const f=(k)=>`<input class="n nv ${isCh(x)&&p[k]!=null?'pd':''}" data-k="${k}" type="number" value="${p[k]??''}" placeholder="${money(x[k])}">`;const o1=sal(x,{}),n1=sal(x,p);
   return `<tr class="rvold" data-e="${x.emp_id}"><td rowspan="2"><input type="checkbox" class="sel" ${SELR.has(x.emp_id)?'checked':''}></td><td rowspan="2">${x.emp_id}</td><td rowspan="2">${esc(x.name)}</td><td rowspan="2">${esc(x.contractor)}</td><td><b>Old rate</b></td><td>${money(x.basic)}</td><td>${money(x.hra)}</td><td>${money(x.incentive)}</td><td class="rg">${money(o1.g)}</td><td>${money(o1.pf)}</td><td>${money(o1.esi)}</td><td class="rg"><b>${money(o1.n)}</b></td></tr><tr class="rvnew" data-e="${x.emp_id}"><td><b>New rate</b></td><td>${f('basic')}</td><td>${f('hra')}</td><td>${f('incentive')}</td><td class="rg c-g">${money(n1.g)}</td><td class="c-pf">${money(n1.pf)}</td><td class="c-esi">${money(n1.esi)}</td><td class="rg c-n"><b>${money(n1.n)}</b></td></tr>`}).join('')}</table></div>`;count()};
  draw();['rc','rg'].forEach(i=>$('#'+i).onchange=draw);$('#rs').oninput=draw;
+ autoSuggest($('#rs'),()=>RATES.filter(x=>{const c=$('#rc').value;return !c||String(x.contractor_id)===c}).map(x=>({v:x.emp_id,l:x.emp_id+' \u00b7 '+x.name})),v=>{$('#rs').value=v;draw()});
  $('#rt').oninput=ev=>{const t=ev.target;if(!t.classList.contains('nv'))return;const tr=t.closest('tr[data-e]');const x=rowOf(tr.dataset.e);{const o=PENDR[x.emp_id]||{};o[t.dataset.k]=t.value===''?null:Number(t.value);PENDR[x.emp_id]=o;t.classList.toggle('pd',t.value!=='');count()}const nn=sal(x,PENDR[x.emp_id]||{});tr.querySelector('.c-g').textContent=money(nn.g);tr.querySelector('.c-pf').textContent=money(nn.pf);tr.querySelector('.c-esi').textContent=money(nn.esi);tr.querySelector('.c-n').innerHTML='<b>'+money(nn.n)+'</b>'};
  $('#rt').onchange=ev=>{const t=ev.target;if(t.id==='sa'){shown().forEach(x=>{t.checked?SELR.add(x.emp_id):SELR.delete(x.emp_id);selHook(x.emp_id,t.checked)});draw();return}
   const tr=t.closest('tr[data-e]');if(!tr)return;const e=tr.dataset.e;if(t.classList.contains('sel')){t.checked?SELR.add(e):SELR.delete(e);selHook(e,t.checked);draw();return}
@@ -1386,8 +1413,9 @@ async function revisionPage(){
  BK.forEach(k=>{$('#bv_'+k).oninput=liveApply;$('#bm_'+k).onchange=liveApply});
  $('#rp').onclick=async()=>{const eff=$('#rd').value;if(!eff)return toast('Choose the effective date',true);
   const rows=[];RATES.forEach(x=>{const p=PENDR[x.emp_id];if(!p)return;const o={emp_id:x.emp_id};let any=false;['basic','hra','incentive'].forEach(k=>{if(p[k]!=null){o[k]=p[k];any=true}});if(any)rows.push(o)});
-  if(!rows.length)return toast('No new rates entered',true);if(!confirm('Post revision for '+rows.length+' employee(s) effective '+eff+'?'))return;
-  const r=await call(P('employee_revision_post',{p_effective:eff,p_rows:rows,p_note:$('#rn').value||null}),'Revision posted');
+  if(!rows.length)return toast('No new rates entered',true);if(!confirm('Post revision for '+rows.length+' employee(s) effective '+eff+'?\n\nIf an employee already has a revision on this date and the month is not Locked, it will be replaced by this one. A Locked month cannot be revised.'))return;
+  const r=await call(P('employee_revision_post',{p_effective:eff,p_rows:rows,p_note:$('#rn').value||null}),'Revision posted'+(0));
+  if(r.replaced)toast(r.replaced+' earlier revision(s) on '+eff+' replaced');
   if(r.locked_months_not_changed?.length)alert('Locked months not changed: '+r.locked_months_not_changed.map(x=>x.slice(0,7)).join(', '));go('revisions')}}
 
 /* ===== contractors ===== */
@@ -1428,6 +1456,7 @@ function conRevPage(ids0,rows){
  F.forEach(([k,t,ty])=>{$('#cv_'+k).oninput=live;$('#cv_'+k).onchange=live;const m=$('#cm_'+k);if(m)m.onchange=live});
  SEL.forEach(id=>{const c=rows.find(x=>x.contractor_id===id);if(c)apply1(c,true)});
  draw();$('#cq').oninput=draw;
+ autoSuggest($('#cq'),()=>rows.map(x=>({v:String(x.contractor),l:String(x.contractor)})),v=>{$('#cq').value=v;draw()});
  $('#ct').onchange=ev=>{const t=ev.target;
   if(t.id==='csall'){shown().forEach(c=>{t.checked?SEL.add(c.contractor_id):SEL.delete(c.contractor_id);apply1(c,t.checked)});draw();return}
   const tr=t.closest('tr[data-c]');if(!tr)return;const id=Number(tr.dataset.c),c=rows.find(x=>x.contractor_id===id);
@@ -1504,7 +1533,7 @@ async function calcConfirm(m,mname){
 VIEWS.asset=async()=>{
  let tab='stock';try{tab=localStorage.getItem('pay_asset_tab')||'stock'}catch(_){}
  let ST=[],EM=[],PU=[],RC=[],ED={},cn={};const canE=can('attendance_edit'),OPT=v=>`<option>${esc(v)}</option>`;
- $('#main').innerHTML=`<div class="card"><h2>Asset</h2><style>.atb{display:inline-block;padding:7px 16px;border-radius:20px;border:1px solid #3a5a96;background:#0b2250;color:#c9d6f2;font-weight:700;cursor:pointer;margin-right:6px}.atb.on{background:#d9b341;color:#07173a;border-color:#d9b341}.lvb{background:#16794c;color:#fff;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;margin-left:8px}.stn{color:#c0262b!important;font-weight:800}.sto{color:#0a7a3e!important;font-weight:800}.pnd{background:#e8b830;color:#4a3000;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.isd{background:#2fcf7c;color:#06361c;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.nlb{background:#8fa2d0;color:#07173a;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}#asb td input.n{width:74px}#asb tr.pd td{background:#e8b83018}.edt{color:#e8b830;font-size:11px;font-weight:800}</style>
+ $('#main').innerHTML=`<div class="card dk"><h2>Asset</h2><style>.dk table td{background:#0f2a5c!important;color:#eaf0ff!important;border-bottom:1px solid #1f3f7c!important;border-right:1px solid #1b3a74!important}.dk table tr:nth-child(even) td{background:#12326b!important}.dk table tr:hover td{background:#1a427f!important}.dk td a{color:#f6dd8a!important}.dk .stn{color:#ff7b80!important}.dk .sto{color:#3ee08a!important}.dk #asb tr.pd td{background:#4a3d12!important}.dk td .mut,.dk td small{color:#b9c8ea!important}.dk td input:not([type=checkbox]),.dk td select{background:#fff5c9;color:#000}.atb{display:inline-block;padding:7px 16px;border-radius:20px;border:1px solid #3a5a96;background:#0b2250;color:#c9d6f2;font-weight:700;cursor:pointer;margin-right:6px}.atb.on{background:#d9b341;color:#07173a;border-color:#d9b341}.lvb{background:#16794c;color:#fff;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;margin-left:8px}.stn{color:#c0262b!important;font-weight:800}.sto{color:#0a7a3e!important;font-weight:800}.pnd{background:#e8b830;color:#4a3000;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.isd{background:#2fcf7c;color:#06361c;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.nlb{background:#8fa2d0;color:#07173a;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}#asb td input.n{width:74px}#asb tr.pd td{background:#e8b83018}.edt{color:#e8b830;font-size:11px;font-weight:800}</style>
   <div class="row noprint" id="atabs">${[['stock','Stock &amp; Issue'],['purch','Purchases'],['recov','Recovery (relieved)']].map(t=>`<span class="atb${t[0]===tab?' on':''}" data-t="${t[0]}">${t[1]}</span>`).join('')}</div><div id="asb" style="margin-top:12px"></div></div>`;
  const stockOf=(a,s)=>ST.find(x=>x.asset===a&&String(x.size||'ALL')===String(s||'ALL'));
  const priceOf=(a,s)=>{const x=stockOf(a,s);return x&&x.price?Number(x.price):0};
@@ -1587,7 +1616,7 @@ VIEWS.asset=async()=>{
 VIEWS.advance=async()=>{
  let cn={},AD=[],pick=null;const canE=can('attendance_edit');const cl=await call(P('contractors_list'));cn=Object.fromEntries(cl.map(z=>[z.id,z.name]));
  const mnow=ym(CUR_MONTH);
- $('#main').innerHTML=`<div class="card"><h2>Salary advance</h2><style>.pnd{background:#e8b830;color:#4a3000;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.isd{background:#2fcf7c;color:#06361c;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.nlb{background:#8fa2d0;color:#07173a;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}#adsg{position:absolute;left:0;top:100%;margin-top:4px;min-width:300px;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:30;overflow:hidden;font-weight:700}#adsg div{padding:8px 12px;cursor:pointer}#adsg div:hover,#adsg div.on{background:#f0cf6a}#adsg small{font-weight:600;color:#555;margin-left:6px;font-size:11px}</style>
+ $('#main').innerHTML=`<div class="card dk"><h2>Salary advance</h2><style>.dk table td{background:#0f2a5c!important;color:#eaf0ff!important;border-bottom:1px solid #1f3f7c!important;border-right:1px solid #1b3a74!important}.dk table tr:nth-child(even) td{background:#12326b!important}.dk table tr:hover td{background:#1a427f!important}.dk td a{color:#f6dd8a!important}.dk .stn{color:#ff7b80!important}.dk .sto{color:#3ee08a!important}.dk #asb tr.pd td{background:#4a3d12!important}.dk td .mut,.dk td small{color:#b9c8ea!important}.dk td input:not([type=checkbox]),.dk td select{background:#fff5c9;color:#000}.pnd{background:#e8b830;color:#4a3000;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.isd{background:#2fcf7c;color:#06361c;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}.nlb{background:#8fa2d0;color:#07173a;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:800;white-space:nowrap}#adsg{position:absolute;left:0;top:100%;margin-top:4px;min-width:300px;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:30;overflow:hidden;font-weight:700}#adsg div{padding:8px 12px;cursor:pointer}#adsg div:hover,#adsg div.on{background:#f0cf6a}#adsg small{font-weight:600;color:#555;margin-left:6px;font-size:11px}</style>
   ${canE?`<div class="card" style="margin:0 0 14px"><h3 style="margin:0 0 8px">New advance</h3><div class="row" style="align-items:flex-end"><label>Contractor<select id="adc"><option value="">All</option>${Object.entries(cn).map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
    <label style="position:relative">Employee<input id="adq" placeholder="Search ID or name" autocomplete="off" style="width:260px"><div id="adsg" hidden></div></label>
    <label>Amount &#8377;<input id="ada" type="number" min="1" style="width:110px"></label><label>Given on<input id="adg" type="date" value="${new Date().toISOString().slice(0,10)}"></label><label>Deduct from<span id="admw">${monthSel('adm',mnow)}</span></label><label>Note<input id="adn" style="width:180px"></label>
