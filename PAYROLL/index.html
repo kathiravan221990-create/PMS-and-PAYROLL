@@ -454,6 +454,95 @@ const can=p=>(ME?.permissions?.payroll||[]).includes(p);
 const money=v=>v==null?'':Number(v).toLocaleString('en-IN',{maximumFractionDigits:2});
 const ym=d=>d.slice(0,7);
 function monthStart(s){return s.slice(0,7)+'-01'}
+/* ---------- Attendance calendar (opened from the Month view) ---------- */
+(function(){
+ const st=document.createElement('style');st.textContent=`
+#calov{position:fixed;inset:0;background:rgba(3,10,30,.62);z-index:9999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:4vh 12px}
+#calov .cm{width:min(70vw,1080px);min-width:min(96vw,760px);border-radius:20px;padding:20px 26px 22px;box-sizing:border-box;font-family:inherit}
+#calov *{box-sizing:border-box}
+#calov .ct{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#calov .ct .tl{flex:1;min-width:220px}
+#calov h2{margin:0;font-size:19px;border:0!important;padding:0!important;background:none!important;box-shadow:none!important;-webkit-text-fill-color:initial!important;text-shadow:none!important}#calov .ct .tl{background:none!important;border:0!important;box-shadow:none!important;padding:0!important}#calov h2::after{display:none!important}#calov small{font-size:12px;display:block;margin-top:2px;-webkit-text-fill-color:initial!important}#calov.dk small{color:#c9d6f2!important}#calov.lt small{color:#5a6a8a!important}
+#calov .sel,#calov .nv,#calov .tgl span{font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+#calov select.sel{border-radius:10px;padding:7px 12px;border:1px solid}
+#calov .nv{border-radius:10px;width:38px;height:36px;display:flex;align-items:center;justify-content:center;border:1px solid}
+#calov .tgl{display:flex;border-radius:22px;padding:3px;gap:2px;margin-right:6px}#calov .tgl span{padding:6px 14px;border-radius:18px;font-size:13px}
+#calov .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:16px}
+#calov .wd{text-align:center;font-weight:700;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;padding:4px 0}
+#calov .cc{height:clamp(58px,9.5vh,82px);border-radius:12px;position:relative;padding:6px 10px;overflow:hidden;cursor:pointer;border:1px solid}
+#calov .cc.em{visibility:hidden;cursor:default}
+#calov .cc .n{font-size:12px;font-weight:700}
+#calov .cc .l{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-weight:800;font-size:26px;line-height:28px}#calov .cc .l.s{font-size:20px}
+#calov .cbar{display:flex;height:8px;border-radius:8px;overflow:hidden;margin-top:16px}
+#calov .tt{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+#calov .t{flex:1;min-width:130px;border-radius:14px;padding:11px 14px;display:flex;align-items:center;gap:12px;border:1px solid}
+#calov .t .dot{width:12px;height:12px;border-radius:50%}#calov .t .v{font-size:26px;font-weight:800;line-height:1}#calov .t .k{font-size:12px;font-weight:600;opacity:.9}
+#calov .ld{text-align:center;padding:60px 0;font-weight:700}
+/* dark */
+#calov.dk .cm{background:linear-gradient(160deg,#10306b,#0a2250);border:1px solid #d9b341;box-shadow:0 30px 80px #000c;color:#e8eefc}
+#calov.dk h2{color:#f0cf6a}#calov.dk select.sel{background:#fff5c9;color:#000;border-color:#c9b25a}#calov.dk .nv{background:#143a78;color:#f0cf6a;border-color:#d9b341}
+#calov.dk .wd{color:#d9b341}#calov.dk .wd.s{color:#ff9d96}
+#calov.dk .cc{background:#ffffff0d;border-color:#ffffff1a;color:#9fb4dd}
+#calov.dk .t{background:#0b2250;border-color:#3a5a96}#calov.dk .t .k{color:#c9d6f2}#calov.dk .t .v{color:#f0cf6a}
+#calov.dk .tgl{background:#0b2250;border:1px solid #3a5a96}#calov.dk .tgl .on{background:#d9b341;color:#07173a}#calov.dk .tgl span{color:#c9d6f2}#calov.dk .tgl span.on{color:#07173a}
+#calov.dk .cc.sl{box-shadow:0 0 0 3px #f0cf6a}
+/* light */
+#calov.lt .cm{background:#fff;box-shadow:0 30px 80px #0006;color:#0b2250}
+#calov.lt h2{color:#0b2250}#calov.lt select.sel{background:#f3f6fc;color:#0b2250;border-color:#cfd8ea}#calov.lt .nv{background:#0b2250;color:#f0cf6a;border-color:#0b2250}
+#calov.lt .wd{color:#6a7a9a}#calov.lt .wd.s{color:#c0392b}
+#calov.lt .cc{background:#f5f7fb;border-color:#e3e9f5;color:#6a7a9a}
+#calov.lt .t{background:#f5f7fb;border-color:#e3e9f5}#calov.lt .t .v{color:#0b2250}
+#calov.lt .tgl{background:#eef2fa;border:1px solid #cfd8ea}#calov.lt .tgl span{color:#5a6a8a}#calov.lt .tgl span.on{background:#0b2250;color:#f0cf6a}
+#calov.lt .cc.sl{box-shadow:0 0 0 3px #0b2250}
+/* day colours (same in both themes) */
+#calov .cc.P{background:#c8f0d6;border-color:#6cc58e}#calov .cc.P .l{color:#0a6a35}#calov .cc.P .n{color:#3a8a5c}
+#calov .cc.OFF{background:#d7dcea;border-color:#a2aecb}#calov .cc.OFF .l{color:#33405f}#calov .cc.OFF .n{color:#6a7a9a}
+#calov .cc.L{background:#ffd0cd;border-color:#e57a74}#calov .cc.L .l{color:#a4161a}#calov .cc.L .n{color:#c2635d}
+#calov .cc.NH{background:#e4d2fa;border-color:#b794e6}#calov .cc.NH .l{color:#5a2a9a}#calov .cc.NH .n{color:#8a62c6}
+#calov .cc.CO{background:#c6eef0;border-color:#6ccad0}#calov .cc.CO .l{color:#0a5f66}#calov .cc.CO .n{color:#3a8d94}
+#calov .cc.HD{background:#ffe9a8;border-color:#e0b640}#calov .cc.HD .l{color:#8a5a00}#calov .cc.HD .n{color:#a07a20}
+#calov .cc.LOP{background:#a4161a;border-color:#7a0f12}#calov .cc.LOP .l,#calov .cc.LOP .n{color:#fff}
+#calov .cc.ESI{background:#ffdcb8;border-color:#f0a15a}#calov .cc.ESI .l{color:#964700}#calov .cc.ESI .n{color:#b06a2a}
+#calov .cc.CHK{background:#d11a22;border-color:#a0121a}#calov .cc.CHK .l,#calov .cc.CHK .n{color:#fff}
+`;document.head.appendChild(st);
+})();
+const CAL_K={P:['P','Present','#2fcf7c'],L:['L','Absent','#ff5a52'],OFF:['OFF','Weekly off','#8fa2d0'],'NH/PH':['NH','NH / PH','#a67be8'],CO:['CO','Comp-off','#2fc4cc'],HD:['HD','Half day','#e8b830'],LOP:['LOP','Loss of pay','#c0262b'],'ESI-L':['ESI','ESI leave','#f0a15a'],CHECK:['CHK','Check','#d11a22']};
+async function openCal(o){
+ let th='dk';try{th=localStorage.getItem('pay_cal_theme')==='lt'?'lt':'dk'}catch(e){}
+ let y=Number(o.m.slice(0,4)),mo=Number(o.m.slice(5,7));const cache={};cache[o.m]=o.days;
+ const old=document.getElementById('calov');if(old)old.remove();
+ const ov=document.createElement('div');ov.id='calov';document.body.appendChild(ov);
+ const close=()=>{ov.remove();document.removeEventListener('keydown',onKey)};const onKey=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',onKey);
+ ov.onclick=e=>{if(e.target===ov)close()};
+ const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+ const mkey=()=>y+'-'+String(mo).padStart(2,'0')+'-01';
+ async function days(){const k=mkey();if(cache[k])return cache[k];const r=await P('attendance_get',{p_month:k,p_contractor:o.c==='all'?null:Number(o.c)});if(r.error)throw new Error(cleanErr(r.error.message));const row=((r.data&&r.data.rows)||[]).find(x=>x.emp_id===o.emp);cache[k]=row?(row.days||[]):[];return cache[k]}
+ async function draw(){
+  ov.className=th;const k=mkey();
+  ov.innerHTML=`<div class="cm"><div class="ct"><div class="tl"><h2>&#128197; Attendance Calendar</h2><small>${esc(o.emp)} &middot; ${esc(o.name)}</small></div>
+   <div class="tgl" id="cth"><span data-t="dk" class="${th==='dk'?'on':''}">&#127769; Dark</span><span data-t="lt" class="${th==='lt'?'on':''}">&#9728; Light</span></div>
+   <button class="nv" id="cpv" title="Previous month">&#9664;</button><select class="sel" id="cmo">${MN.map((n,i)=>`<option value="${i+1}"${i+1===mo?' selected':''}>${n}</option>`).join('')}</select>
+   <select class="sel" id="cyr">${(()=>{const cy=new Date().getFullYear(),a=[];for(let v=Math.min(cy-3,y);v<=Math.max(cy+1,y);v++)a.push(v);return a.map(v=>`<option${v===y?' selected':''}>${v}</option>`).join('')})()}</select>
+   <button class="nv" id="cnx" title="Next month">&#9654;</button><button class="nv" id="ccl" title="Close">&#10005;</button></div><div class="ld">Loading...</div></div>`;
+  const bind=()=>{ov.querySelector('#cth').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;th=t.dataset.t;try{localStorage.setItem('pay_cal_theme',th)}catch(_){}draw()};
+   ov.querySelector('#cpv').onclick=()=>{mo--;if(mo<1){mo=12;y--}draw()};ov.querySelector('#cnx').onclick=()=>{mo++;if(mo>12){mo=1;y++}draw()};
+   ov.querySelector('#cmo').onchange=e=>{mo=Number(e.target.value);draw()};ov.querySelector('#cyr').onchange=e=>{y=Number(e.target.value);draw()};ov.querySelector('#ccl').onclick=close};
+  bind();
+  let dd;try{dd=await days()}catch(e){const l=ov.querySelector('.ld');if(l)l.textContent='Could not load: '+e.message;return}
+  if(mkey()!==k)return;
+  const dim=new Date(y,mo,0).getDate(),st=new Date(y,mo-1,1).getDay(),cnt={};let cells='';
+  for(let i=0;i<st;i++)cells+='<div class="cc em"></div>';
+  const curd=o.cur&&o.cur.slice(0,7)===k.slice(0,7)?Number(o.cur.slice(8)):0;
+  for(let i=1;i<=dim;i++){const z=dd.find(q=>q.d===i)||{},cd=z.code||'',K=CAL_K[cd];if(K)cnt[cd]=(cnt[cd]||0)+1;
+   cells+=`<div class="cc ${K?K[0]:''}${i===curd?' sl':''}" data-d="${i}" title="${esc(cd?cd+(z.reason?' - '+z.reason:''):'No entry')}"><span class="n">${i}</span>${K?`<div class="l${cd.length>3?' s':''}">${esc(cd)}</div>`:''}</div>`}
+  const order=['P','L','OFF','NH/PH','CO','HD','LOP','ESI-L','CHECK'],tot=order.reduce((a,x)=>a+(cnt[x]||0),0);
+  ov.querySelector('.ld').outerHTML=`<div class="cg">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((w,i)=>`<div class="wd${i?'':' s'}">${w}</div>`).join('')}${cells}</div>
+   ${tot?`<div class="cbar">${order.filter(x=>cnt[x]).map(x=>`<div style="width:${cnt[x]/tot*100}%;background:${CAL_K[x][2]}"></div>`).join('')}</div>`:''}
+   <div class="tt">${order.filter(x=>cnt[x]).map(x=>`<div class="t"><span class="dot" style="background:${CAL_K[x][2]}"></span><div><div class="v">${cnt[x]}</div><div class="k">${CAL_K[x][1]}</div></div></div>`).join('')||'<div class="k">No attendance entered for this month yet.</div>'}</div>`;
+  ov.querySelector('.cg').onclick=e=>{const c=e.target.closest('.cc[data-d]');if(!c)return;const ds=k.slice(0,8)+String(c.dataset.d).padStart(2,'0');close();const inp=document.getElementById('ad');if(!inp)return;inp.value=ds;window._ad=ds;inp.dispatchEvent(new Event('change'));window.scrollTo({top:0,behavior:'smooth'})};
+ }
+ draw();
+}
+
 async function call(p,ok){const {data,error}=await p;if(error){toast(cleanErr(error.message),true);throw error}if(ok)toast(ok);return data}
 function cleanErr(m){const map={headcount_exceeded:'Entries are more than the physical headcount. HR must not exceed it; an Administrator can override with a reason.',month_locked:'This month is locked.',not_on_roster:'Employee is not on this month\'s roster.',not_in_service:'Employee was not in service on that date.',permission_denied:'You do not have permission for this.',ip_not_allowed:'This network address is not allowed.',not_logged_in:'Please log in again.',edit_not_allowed:'You can only edit attendance you entered yourself.'};
  for(const k in map)if(m.includes(k))return map[k]+' ('+m+')';return m}
@@ -693,7 +782,7 @@ VIEWS.attendance=async()=>{
     const CODES=['P','HD','L','LOP','ESI-L','CO','OFF','NH/PH'];const trs=ed=>days.map(({i,wd,z})=>{const dstr=m.slice(0,8)+String(i).padStart(2,'0');return `<tr class="${RC[z.code]||''}${dstr===d?' hl':''}" data-md="${dstr}" style="cursor:pointer"><td>${String(i).padStart(2,'0')} ${MON3[mo-1]}</td><td>${wd}</td><td>${z.in?tmFmt(z.in):'-'}</td><td>${z.out?tmFmt(z.out):'-'}</td><td>${ed?`${z.code&&!z.manual?`<span class="mut" style="font-size:11px">${z.code} auto </span>`:''}<select class="mvc" data-i="${i}"><option value=""></option>${CODES.map(k=>`<option ${z.manual&&z.code===k?'selected':''}>${k}</option>`).join('')}</select>`:z.code?`<span class="ac ac-${z.code.replace(/[^A-Za-z]/g,'')}" title="${esc(ACN[z.code]||z.code)}${z.manual?' (manual)':''}">${z.code}${z.manual?' •':''}</span>`:''}</td><td>${z.ot?`<span class="ac ac-OT">${z.ot}</span>`:''}</td><td style="text-align:left">${ed?`<input class="mvr" data-i="${i}" placeholder="Comment (required if changed)" style="width:100%" value="${esc(z.manual?(z.reason||''):'')}">`:esc(z.reason||'')}</td></tr>`}).join('');
     const box=document.createElement('div');box.id='mv';box.className='card';box.style.marginTop='14px';
     box.innerHTML=`<style>#mv .scroll{max-height:none!important;overflow:visible!important}#mv table{width:100%}#mv tr.abs td{background:#fdecee!important}#mv tr.offr td{background:#eef2f9!important}#mv tr.holr td{background:#f1e9fd!important}#mv tr.hl td{outline:2px solid #d4af37;outline-offset:-2px}#mv td,#mv th{text-align:center}.mvt{display:inline-block;background:#0f2d63;border:1px solid #3a5a96;border-radius:12px;padding:5px 12px;margin:4px 8px 0 0;font-size:12.5px;color:#e8efff}.mvt b{color:#f5d97a;font-size:15px;margin-left:6px}</style>
-     <div class="row noprint" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Month view - ${esc(one.emp_id)} ${esc(one.name)} <span class="mut" style="font-weight:400">${nm(mdt,{month:'long',year:'numeric'})}</span></h2><span><button class="b l" id="mvp">&#9664; Previous month</button> <button class="b l" id="mvn">Next month &#9654;</button> <button class="b" id="mvs" title="Recalculate this month and open the salary slip for this employee">${bt('print','Salary slip')}</button> ${(['admin','hr'].includes(payRole())&&can('attendance_edit'))?`<button class="b l" id="mve" ${lock?'disabled title="This month is locked"':''}>&#9998; Edit month</button> `:''}<button class="b l" id="mvx">${bt('down','Excel')}</button> <button class="b l" id="mvr">${bt('print','Print')}</button></span></div>
+     <div class="row noprint" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Month view - ${esc(one.emp_id)} ${esc(one.name)} <span class="mut" style="font-weight:400">${nm(mdt,{month:'long',year:'numeric'})}</span></h2><span><button class="b" id="mvcal" title="Calendar view of this month">&#128197; Calendar</button> <button class="b l" id="mvp">&#9664; Previous month</button> <button class="b l" id="mvn">Next month &#9654;</button> <button class="b" id="mvs" title="Recalculate this month and open the salary slip for this employee">${bt('print','Salary slip')}</button> ${(['admin','hr'].includes(payRole())&&can('attendance_edit'))?`<button class="b l" id="mve" ${lock?'disabled title="This month is locked"':''}>&#9998; Edit month</button> `:''}<button class="b l" id="mvx">${bt('down','Excel')}</button> <button class="b l" id="mvr">${bt('print','Print')}</button></span></div>
      <div class="mut" style="margin:6px 0">Every date of the month for this employee. Click a date to open that day above. A dot (&bull;) after a code means it was entered manually.</div>
      <div class="scroll"><table><tr><th>Date</th><th>Day</th><th>In</th><th>Out</th><th>Code</th><th>OT hrs</th><th>Reason / note</th></tr>${trs(false)}</table></div><div id="mvb"></div><div>${tot}</div>`;
     mvh.parentNode.insertBefore(box,mvh.nextSibling);
@@ -713,7 +802,7 @@ VIEWS.attendance=async()=>{
       if(rr.error&&String(rr.error.message).includes('headcount_exceeded')&&can('headcount_override')){const ov=prompt(cleanErr(rr.error.message)+'\n\nOverride reason (min 5 characters):');if(!ov)return;rr=await P('attendance_save',{p_month:m,p_rows:out,p_override_reason:ov})}
       if(rr.error)return toast(cleanErr(rr.error.message),true);
       toast('Saved '+rr.data.saved+' change(s)');window._mvedit=false;DATA=null;loadDay();loadHC()}};
-    $('#mvp').onclick=()=>goM(-1);$('#mvn').onclick=()=>goM(1);
+    $('#mvp').onclick=()=>goM(-1);$('#mvn').onclick=()=>goM(1);$('#mvcal').onclick=()=>openCal({emp:one.emp_id,name:one.name,grp:one.grp||'',c:c,m:m,days:one.days||[],cur:d});
     box.querySelector('tbody').onclick=ev=>{const r=ev.target.closest('tr[data-md]');if(!r)return;$('#ad').value=r.dataset.md;window._ad=r.dataset.md;loadDay(true);loadHC();window.scrollTo({top:0,behavior:'smooth'})};
     $('#mvx').onclick=()=>csv(days.map(({i,wd,z})=>({Date:m.slice(0,8)+String(i).padStart(2,'0'),Day:wd,In:z.in?tmFmt(z.in):'',Out:z.out?tmFmt(z.out):'',Code:z.code||'','OT hrs':z.ot||'',Reason:z.reason||''})),'Attendance_'+one.emp_id+'_'+m.slice(0,7)+'.csv');
     $('#mvr').onclick=()=>{const w=window.open('','_blank');if(!w)return toast('Allow pop-ups to print',true);w.document.write('<html><head><title>Attendance '+esc(one.emp_id)+'</title><style>body{font-family:Arial;font-size:12px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:3px 6px;text-align:center}th{background:#dce6f5}</style></head><body><h3>'+esc(one.emp_id)+' '+esc(one.name)+' - '+nm(mdt,{month:'long',year:'numeric'})+'</h3>'+box.querySelector('table').outerHTML+'<p>'+box.querySelector('table').parentNode.nextElementSibling.textContent.replace(/([a-z])(\d)/gi,'$1: $2 ')+'</p></body></html>');w.document.close();w.print()}}}
