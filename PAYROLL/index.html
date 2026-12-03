@@ -882,20 +882,26 @@ const LEGEND=Object.keys(ACN).map(k=>`<span class="ac ac-${k.replace(/[^A-Za-z]/
 const empSwitch=act=>`<div class="row noprint" style="margin-bottom:10px"><button class="b ${act==='e'?'g':'l'}" id="sw_e">Employees</button><button class="b ${act==='c'?'g':'l'}" id="sw_c">Contractors</button></div>`;
 const empSwitchWire=()=>{$('#sw_e').onclick=()=>VIEWS.employees();$('#sw_c').onclick=()=>empContractors()};
 VIEWS.employees=async()=>{
- $('#main').innerHTML=empSwitch('e')+`<div class="card"><h2>Employees</h2><div class="row noprint"><label>Search<input id="es" placeholder="ID, name, mobile"></label>
+ $('#main').innerHTML=empSwitch('e')+`<div class="card"><h2>Employees</h2><div class="row noprint"><label>Contractor<select id="ec"><option value="">All contractors</option></select></label><label>Search<input id="es" placeholder="ID, name, mobile" autocomplete="off"></label>
  <label>Show<select id="ea"><option value="">All</option><option value="true" selected>Active</option><option value="false">Inactive</option></select></label>
  <button class="b l" id="eg">${bt('search','Search')}</button><button class="b l" id="ex">${bt('dl','Export list')}</button>${can('employee_edit')?'<button class="b g" id="en">'+bt('plus','New employee')+'</button>':''}</div><div id="el" style="margin-top:10px"></div></div>`;
- const load=async()=>{const a=$('#ea').value;const d=await call(P('employees_list',{p_search:$('#es').value||null,p_active:a===''?null:a==='true',p_limit:400}));EMPS=d;
+ let ALLE=[];
+ const hit=(e,q)=>String(e.name||'').trim().toLowerCase().startsWith(q)||String(e.emp_id).toLowerCase().startsWith(q)||(/^\d{3,}$/.test(q)&&String(e.mobile||'').includes(q));
+ const load=async()=>{const a=$('#ea').value,c=$('#ec').value;ALLE=await call(P('employees_list',{p_contractor:c?Number(c):null,p_active:a===''?null:a==='true',p_limit:1000}));draw()};
+ const draw=()=>{const q=$('#es').value.trim().toLowerCase();const ex=ALLE.filter(e=>String(e.emp_id).toLowerCase()===q);const d=!q?ALLE:ex.length?ex:ALLE.filter(e=>hit(e,q));EMPS=d;
   $('#el').innerHTML=`<div class="scroll"><table><tr><th>ID</th><th>Name</th><th>Contractor</th><th>Group</th><th>Gender</th><th>Designation</th><th>Pay type</th><th>DOJ</th><th>Mobile</th><th>Aadhaar</th><th>UAN</th><th>ESI</th><th>Status</th><th>Actions</th></tr>
   ${d.map(e=>`<tr><td>${e.emp_id}</td><td>${esc(e.name)}</td><td>${esc(e.contractor)}</td><td>${esc(e.grp)}</td><td>${esc(e.gender)}</td><td>${esc(e.designation)}</td><td>${esc(e.pay_type)}</td><td>${e.doj||''}</td><td>${esc(e.mobile)}</td><td>${esc(e.aadhaar)}</td>
   <td>${e.uan_pending?'<span class="tag warn">pending</span>':esc(e.uan)}</td><td>${e.esi_pending?'<span class="tag warn">pending</span>':esc(e.esi_no)}</td>
-  <td>${e.approval_status==='PENDING'?'<span class="tag warn">Pending approval</span>':e.approval_status==='REJECTED'?'<span class="tag bad">Rejected</span>':`<span class="tag ${e.active?'ok':'bad'}">${e.active?'Active':'Inactive'}</span>`}</td><td>${ib('eye','View',`data-e="${e.emp_id}"`)}${can('employee_edit')?ib('dl','Employee Details form',`data-ap="${e.emp_id}"`):''}${can('employee_edit')?ib('edit','Edit',`data-ed="${e.emp_id}"`):''}${can('employee_edit')?(e.active?ib('out','Relieve',`data-rl="${e.emp_id}"`,'d'):ib('inn','Rejoin',`data-rj="${e.emp_id}"`)):''}</td></tr>`).join('')}</table></div><div class="mut">${d.length} shown (max 400)</div>`;
+  <td>${e.approval_status==='PENDING'?'<span class="tag warn">Pending approval</span>':e.approval_status==='REJECTED'?'<span class="tag bad">Rejected</span>':`<span class="tag ${e.active?'ok':'bad'}">${e.active?'Active':'Inactive'}</span>`}</td><td>${ib('eye','View',`data-e="${e.emp_id}"`)}${can('employee_edit')?ib('dl','Employee Details form',`data-ap="${e.emp_id}"`):''}${can('employee_edit')?ib('edit','Edit',`data-ed="${e.emp_id}"`):''}${can('employee_edit')?(e.active?ib('out','Relieve',`data-rl="${e.emp_id}"`,'d'):ib('inn','Rejoin',`data-rj="${e.emp_id}"`)):''}</td></tr>`).join('')}</table></div><div class="mut">${d.length} shown${d.length<ALLE.length?' of '+ALLE.length:''}</div>`;
   document.querySelectorAll('[data-e]').forEach(a=>a.onclick=e=>{e.preventDefault();empCard(a.dataset.e,load)});
   document.querySelectorAll('[data-ap]').forEach(a=>a.onclick=()=>appFor(a.dataset.ap));
   document.querySelectorAll('[data-ed]').forEach(a=>a.onclick=async()=>{const r=await call(P('employee_get',{p_emp:a.dataset.ed}));if(r.employee.approval_status==='REJECTED'&&r.rates&&r.rates.length)r.employee._rate=r.rates.filter(x=>!x.undone)[0];empForm(r.employee,load)});
   document.querySelectorAll('[data-rl]').forEach(a=>a.onclick=async()=>{const dt=prompt('Relieving date (YYYY-MM-DD):');if(!dt)return;const rs=prompt('Reason:')||null;await call(P('employee_relieve',{p_emp:a.dataset.rl,p_date:dt,p_reason:rs}),'Relieved');load()});
   document.querySelectorAll('[data-rj]').forEach(a=>a.onclick=async()=>{const dt=prompt('Rejoin date = first attendance date (YYYY-MM-DD):');if(!dt)return;const r=await call(P('employee_rejoin',{p_emp:a.dataset.rj,p_date:dt}));toast(r.experience_reset?`Rejoined. Gap ${r.gap_months} months - experience reset, new DOJ ${r.new_doj}`:`Rejoined. Gap ${r.gap_months} months - experience kept`);load();rejoinRate(a.dataset.rj,dt)})};
- empSwitchWire();$('#eg').onclick=load;$('#ex').onclick=()=>csv(EMPS,'employees.csv');$('#es').onkeydown=e=>{if(e.key==='Enter')load()};$('#ea').onchange=load;if($('#en'))$('#en').onclick=()=>empForm(null,load);load()};
+ empSwitchWire();
+ autoSuggest($('#es'),()=>ALLE.map(e=>({v:String(e.emp_id),l:String(e.name||'').trim()+' \u00b7 '+e.emp_id})),v=>{$('#es').value=v;draw()},{max:1000,match:(x,q)=>x.l.toLowerCase().startsWith(q)||x.v.toLowerCase().startsWith(q)});
+ $('#es').oninput=draw;$('#ec').onchange=load;P('contractors_list').then(r=>{if($('#ec'))$('#ec').innerHTML='<option value="">All contractors</option>'+(r.data||[]).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')});
+ $('#eg').onclick=load;$('#ex').onclick=()=>csv(EMPS,'employees.csv');$('#es').onkeydown=e=>{if(e.key==='Enter')load()};$('#ea').onchange=load;if($('#en'))$('#en').onclick=()=>empForm(null,load);load()};
 async function empCard(id,reload){const d=await call(P('employee_get',{p_emp:id}));const e=d.employee;
  const yn=v=>v==null?'':v?'Yes':'No';const f=(l,v)=>`<div><small>${l}</small><b>${esc(v==null||v===''?'—':v)}</b></div>`;
  const m=modal(`<h2>${esc(e.emp_id)} — ${esc(e.name)} <span class="tag ${e.active?'ok':'bad'}">${e.active?'Active':'Inactive'}</span></h2>
@@ -1150,12 +1156,12 @@ VIEWS.pending=async()=>{const d=await call(P('pending_ids_list'));
  document.querySelectorAll('tr[data-pe]').forEach(r=>r.onclick=async()=>{const x=await call(P('employee_get',{p_emp:r.dataset.pe}));go('employees');setTimeout(()=>empForm(x.employee,()=>go('pending')),50)})};
 
 /* ===== type-ahead suggestions (shared) ===== */
-function autoSuggest(inp,items,pick){if(!inp||inp._as)return;inp._as=1;const par=inp.parentNode;if(getComputedStyle(par).position==='static')par.style.position='relative';
+function autoSuggest(inp,items,pick,opt){if(!inp||inp._as)return;inp._as=1;const par=inp.parentNode;if(getComputedStyle(par).position==='static')par.style.position='relative';
  const box=document.createElement('div');box.className='tas';box.hidden=true;par.appendChild(box);let hi=-1,L=[];
  const hide=()=>{box.hidden=true;hi=-1};
- const paint=()=>{box.innerHTML=L.map((x,i)=>`<div data-i="${i}" class="${i===hi?'on':''}">${esc(x.l)}</div>`).join('')};
+ const paint=()=>{box.innerHTML=L.map((x,i)=>`<div data-i="${i}" class="${i===hi?'on':''}">${esc(x.l)}</div>`).join('');if(opt){box.style.maxHeight='320px';box.style.overflowY='auto';const on=box.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'})}};
  const show=()=>{const q=inp.value.trim().toLowerCase();if(!q){hide();return}
-  L=(items()||[]).filter(x=>x.l.toLowerCase().includes(q)&&x.v.toLowerCase()!==q).slice(0,8);if(!L.length){hide();return}hi=-1;paint();box.hidden=false;box.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';box.style.left=inp.offsetLeft+'px';box.style.minWidth=Math.max(inp.offsetWidth,260)+'px'};
+  L=(items()||[]).filter(x=>(opt&&opt.match?opt.match(x,q):x.l.toLowerCase().includes(q))&&x.v.toLowerCase()!==q).slice(0,opt&&opt.max||8);if(!L.length){hide();return}hi=-1;paint();box.hidden=false;box.style.top=(inp.offsetTop+inp.offsetHeight+2)+'px';box.style.left=inp.offsetLeft+'px';box.style.minWidth=Math.max(inp.offsetWidth,260)+'px'};
  const choose=i=>{const x=L[i];if(!x)return;hide();pick(x.v,x)};
  inp.addEventListener('input',show);inp.addEventListener('focus',show);
  inp.addEventListener('keydown',e=>{if(box.hidden)return;if(e.key==='ArrowDown'){hi=Math.min(hi+1,L.length-1);paint();e.preventDefault()}else if(e.key==='ArrowUp'){hi=Math.max(hi-1,0);paint();e.preventDefault()}else if(e.key==='Enter'&&hi>=0){e.preventDefault();choose(hi)}else if(e.key==='Escape')hide()});
@@ -1373,13 +1379,16 @@ VIEWS.revisions=async()=>{
 };
 VIEWS.contractors=async()=>{REVMODE='con';await VIEWS.revisions()};
 async function revisionPage(){
- RATES=await call(P('rates_current'));PENDR={};SELR=new Set();
+ const [rc0,el]=await Promise.all([call(P('rates_current')),call(P('employees_list',{p_active:true,p_limit:1000}))]);
+ const GEN=Object.fromEntries(el.map(e=>[e.emp_id,String(e.gender||'').trim()]));
+ RATES=rc0.map(x=>({...x,gender:GEN[x.emp_id]||''}));PENDR={};SELR=new Set();
  if($('#ttl'))$('#ttl').innerHTML=I('rev')+' New Rate Revision';
  const cons=[...new Map(RATES.map(x=>[x.contractor_id,x.contractor])).entries()];
  $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="bk">${bt('x','Back to revisions')}</button></div>
  <div class="card"><h2>1. Revision details</h2><div class="fg"><label>Effective from<input type="date" id="rd"></label><label>Note / reason<input id="rn" placeholder="e.g. Annual increment"></label></div><div class="mut" style="margin-top:6px">Allowed for any month that is Draft or Calculated (an existing revision on the same date is replaced). Not allowed for a Locked month.</div></div>
  <div class="card"><h2>2. Choose employees</h2><div class="row noprint"><label>Contractor<select id="rc"><option value="">All contractors</option>${cons.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
  <label>Group<select id="rg"><option value="">All</option><option>Non Migrant</option><option>Migrant</option><option>12 HR Migrant</option></select></label>
+ <label>Gender<select id="rgn"><option value="">All</option><option>Male</option><option>Female</option></select></label>
  <label>Search<input id="rs" placeholder="ID or name"></label>
  <button class="b l" id="rsa">${bt('plus','Select all shown')}</button><button class="b l" id="rsn">Select none</button><span class="mut" id="rcnt"></span></div></div>
  <div class="card"><h2>3. Set the new rate for selected</h2><div class="rvbx noprint">
@@ -1391,13 +1400,13 @@ async function revisionPage(){
  $('#bk').onclick=()=>go('revisions');
  const sal=(x,p)=>{const b=p.basic!=null?Number(p.basic):Number(x.basic||0),h=p.hra!=null?Number(p.hra):Number(x.hra||0),i=p.incentive!=null?Number(p.incentive):Number(x.incentive||0);const g=b+h+i;const pf=x.pf_applicable===false?0:Math.round(b*(Number(x.pf_rate)||0.12));const esi=x.esi_applicable===false?0:Math.round((b+h)*(Number(x.esi_rate)||0.0075));return {g,pf,esi,n:g-pf-esi}};
  const cur=x=>PENDR[x.emp_id]||{};const isCh=x=>{const p=PENDR[x.emp_id];return p&&(p.basic!=null||p.hra!=null||p.incentive!=null)};
- const shown=()=>{const c=$('#rc').value,g=$('#rg').value,q=$('#rs').value.toLowerCase();return RATES.filter(x=>(!c||String(x.contractor_id)===c)&&(!g||x.grp===g)&&(!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)))};
+ const shown=()=>{const c=$('#rc').value,g=$('#rg').value,gn=$('#rgn').value.toLowerCase(),q=$('#rs').value.toLowerCase();return RATES.filter(x=>(!c||String(x.contractor_id)===c)&&(!g||x.grp===g)&&(!gn||x.gender.toLowerCase()===gn)&&(!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)))};
  const count=()=>{const n=RATES.filter(isCh).length;$('#rcnt').textContent=SELR.size+' selected';$('#rinfo').textContent=n+' employee(s) with a new rate'};
  const draw=()=>{const rows=shown();const all=rows.length&&rows.every(x=>SELR.has(x.emp_id));
   $('#rt').innerHTML=`<div class="scroll"><table class="rvt"><tr><th rowspan="1"><input type="checkbox" id="sa" ${all?'checked':''}></th><th>ID</th><th>Name</th><th>Contractor</th><th>Rate</th><th>Basic</th><th>HRA</th><th>Incentive</th><th>Gross salary</th><th>PF</th><th>ESI</th><th>Net salary</th></tr>
   ${rows.map(x=>{const p=cur(x);const f=(k)=>`<input class="n nv ${isCh(x)&&p[k]!=null?'pd':''}" data-k="${k}" type="number" value="${p[k]??''}" placeholder="${money(x[k])}">`;const o1=sal(x,{}),n1=sal(x,p);
   return `<tr class="rvold" data-e="${x.emp_id}"><td rowspan="2"><input type="checkbox" class="sel" ${SELR.has(x.emp_id)?'checked':''}></td><td rowspan="2">${x.emp_id}</td><td rowspan="2">${esc(x.name)}</td><td rowspan="2">${esc(x.contractor)}</td><td><b>Old rate</b></td><td>${money(x.basic)}</td><td>${money(x.hra)}</td><td>${money(x.incentive)}</td><td class="rg">${money(o1.g)}</td><td>${money(o1.pf)}</td><td>${money(o1.esi)}</td><td class="rg"><b>${money(o1.n)}</b></td></tr><tr class="rvnew" data-e="${x.emp_id}"><td><b>New rate</b></td><td>${f('basic')}</td><td>${f('hra')}</td><td>${f('incentive')}</td><td class="rg c-g">${money(n1.g)}</td><td class="c-pf">${money(n1.pf)}</td><td class="c-esi">${money(n1.esi)}</td><td class="rg c-n"><b>${money(n1.n)}</b></td></tr>`}).join('')}</table></div>`;count()};
- draw();['rc','rg'].forEach(i=>$('#'+i).onchange=draw);$('#rs').oninput=draw;
+ draw();['rc','rg','rgn'].forEach(i=>$('#'+i).onchange=draw);$('#rs').oninput=draw;
  autoSuggest($('#rs'),()=>RATES.filter(x=>{const c=$('#rc').value;return !c||String(x.contractor_id)===c}).map(x=>({v:x.emp_id,l:x.emp_id+' \u00b7 '+x.name})),v=>{$('#rs').value=v;draw()});
  $('#rt').oninput=ev=>{const t=ev.target;if(!t.classList.contains('nv'))return;const tr=t.closest('tr[data-e]');const x=rowOf(tr.dataset.e);{const o=PENDR[x.emp_id]||{};o[t.dataset.k]=t.value===''?null:Number(t.value);PENDR[x.emp_id]=o;t.classList.toggle('pd',t.value!=='');count()}const nn=sal(x,PENDR[x.emp_id]||{});tr.querySelector('.c-g').textContent=money(nn.g);tr.querySelector('.c-pf').textContent=money(nn.pf);tr.querySelector('.c-esi').textContent=money(nn.esi);tr.querySelector('.c-n').innerHTML='<b>'+money(nn.n)+'</b>'};
  $('#rt').onchange=ev=>{const t=ev.target;if(t.id==='sa'){shown().forEach(x=>{t.checked?SELR.add(x.emp_id):SELR.delete(x.emp_id);selHook(x.emp_id,t.checked)});draw();return}
