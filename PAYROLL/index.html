@@ -2928,10 +2928,11 @@ VIEWS.salcard=async()=>{const d=await call(P('salary_card_list'));const all=d.ro
  const STC={};
 const stCalc=(r,c)=>{
   const st=c.st,pc=v=>String(Math.round(Number(v||0)*10000)/100),sx=['male','female'];
-  const Cm={};sx.forEach(k=>{const w=r[k]||{};Cm[k]=w.basic==null?null:salStructCalc({basic:w.basic,hra:w.hra,incentive:w.incentive,van:c.van,otRate:otFix(r.contractor,k)},st)});
+  const Cm={};sx.forEach(k=>{const w=r[k]||{};Cm[k]=w.basic==null?null:salStructCalc({basic:w.basic,hra:w.hra,incentive:w.incentive,van:c.van,otRate:otFix(r.contractor,k),borne:st.borne},st)});
   const lab={pfE:'Employee EPF @ '+pc(st.epfE)+'% on Basic',esE:'Employee ESI @ '+pc(st.esiE)+'% on Gross',pfR:'Employer EPF @ '+pc(st.epfR)+'% on Basic',esR:'Employer ESI @ '+pc(st.esiR)+'% on Gross',sv:st.smode==='percent_gross'?'Service charges @ '+pc(st.srate)+'% on Gross':st.smode==='per_man_day'?'Service charges (Rs '+st.srate+' per man-day)':'Service charges (none)',gst:'GST @ '+pc(st.gst)+'%'};
   const L=[['Head count (daily wage, real active)','hc','h'],['Basic','B'],['HRA','H'],['Incentive','I'],...(st.otIn?[['OT allowance ('+st.otIn+' hrs default)','O']]:[]),['TOTAL (Gross)','g','t'],[lab.pfE,'pfE'],[lab.esE,'esE'],['Total deduction','ded','t'],['NET SALARY (take home)','net','n'],[lab.pfR,'pfR'],[lab.esR,'esR'],['SUB TOTAL-1','s1','t'],[lab.sv,'sv'],['Van per day','V'],['PER HEAD EXCL GST','s2','e'],[lab.gst,'gst'],['PER HEAD INC GST','inc','n'],['OT rate per hour','otr']];
-  return {st,Cm,L,sx,pc}};
+  if(st.borne){L.length=0;[['Head count (daily wage, real active)','hc','h'],['Basic','B'],['HRA','H'],['OT Allowance (Incentive)','I'],['EPF @ '+pc(st.epfE)+'% (employee, borne by contractor)','pfE'],['ESI @ '+pc(st.esiE)+'% (employee, borne by contractor)','esE'],['EPF @ '+pc(st.epfR)+'%','pfR'],['ESI @ '+pc(st.esiR)+'%','esR'],['Total Cost','s1','t'],[lab.sv,'sv'],['Van per day','V'],['PER HEAD EXCL GST (Total Cost Per Duty)','s2','e'],[lab.gst,'gst'],['PER HEAD INC GST','inc','n'],['Per Day Gross to employee','gpay','t'],['Total deduction','ded'],['NET SALARY (wage base)','net','n']].forEach(z=>L.push(z))}
+   return {st,Cm,L,sx,pc}};
  const stab=r=>{const c=STC[r.row_id];if(!c){loadST(r);return '<div class="mut" style="padding:8px">Loading salary structure...</div>'}
   if(c.err)return '<div class="mut" style="padding:8px">Salary structure not available.</div>';
   const {st,Cm,L,sx}=stCalc(r,c);
@@ -2941,17 +2942,19 @@ const stCalc=(r,c)=>{
   const right=`<div class="sright"><div class="hcr"><div class="ht"><i>Total head count</i><b>${tn}</b></div><div class="hm"><i>Male</i><b>${r.n_male||0}</b></div><div class="hf"><i>Female</i><b>${r.n_female||0}</b></div></div>
    <div class="sbar"><span style="width:${pm}%" class="m">${pm?'Male '+pm+'%':''}</span><span style="width:${100-pm}%" class="f">${tn&&100-pm?'Female '+(100-pm)+'%':''}</span></div>
    <div class="hnote">Daily-wage employees, active, with attendance in the previous or current month.${x0>0?` <b>${x0}</b> active employee${x0===1?'':'s'} with no attendance in these 2 months not counted.`:''}</div>
-   ${kp('Gross / day','g')}${kp('Net salary (take home) / day','net')}${kp('Per head inc GST / day','inc')}${kp('Per head per month ('+st.days+' days) inc GST','inc',st.days)}</div>`;
+   ${kp('Gross / day',st.borne?'gpay':'g')}${kp('Net salary (take home) / day','net')}${kp('Per head inc GST / day','inc')}${kp('Per head per month ('+st.days+' days) inc GST','inc',st.days)}</div>`;
   return `<div class="sgrid"><div>`+`<table class="ss"><tr><th style="text-align:left">Description</th><th>MALE</th><th>FEMALE</th></tr>${L.map(([l,k,t])=>`<tr class="${t||''}"><td class="l">${l}</td>${sx.map(s2=>`<td>${v(k,s2)}</td>`).join('')}</tr>`).join('')}</table></div>${right}</div>`};
  const loadST=async(r,quiet)=>{if(STC[r.row_id]&&STC[r.row_id].busy)return;STC[r.row_id]={busy:1};
   const x=await P('salary_structure',{p_contractor:Number(r.contractor_id)});
-  if(x.error){STC[r.row_id]={err:1}}else{const T=x.data.terms,RR=x.data.rules;STC[r.row_id]={van:Number(T.van_man_day_rate)||0,st:{epfE:Number(RR.pf_employee_rate),esiE:Number(RR.esi_employee_rate),epfR:Number(T.epf_rate),esiR:Number(T.esic_rate),gst:Number(T.gst_rate),smode:T.service_mode||'none',srate:Number(T.service_rate)||0,days:30,oth:r.grp==='Migrant'?4:r.grp==='Non Migrant'?1:0,otIn:OT_DEFAULT_HRS[r.contractor]||0,grp:r.grp,hrs,mult}}}
+  let bornF=false;try{const sr=await P('structure_rates_list');bornF=!sr.error&&Array.isArray(sr.data)&&sr.data.some(z=>String(z.contractor_id)===String(r.contractor_id))}catch(_){}
+  if(x.error){STC[r.row_id]={err:1}}else{const T=x.data.terms,RR=x.data.rules;STC[r.row_id]={van:Number(T.van_man_day_rate)||0,st:{epfE:Number(RR.pf_employee_rate),esiE:Number(RR.esi_employee_rate),epfR:Number(T.epf_rate),esiR:Number(T.esic_rate),gst:Number(T.gst_rate),smode:T.service_mode||'none',srate:Number(T.service_rate)||0,days:30,oth:r.grp==='Migrant'?4:r.grp==='Non Migrant'?1:0,otIn:OT_DEFAULT_HRS[r.contractor]||0,borne:bornF,grp:r.grp,hrs,mult}}}
   if(!quiet)draw()};
  const loadAll=async()=>{const fc=$('#scf').value,fg=$('#scg').value;const V=all.filter(r=>(!fc||r.contractor===fc)&&(!fg||r.grp===fg));VIS=V;await Promise.all(V.filter(r=>!STC[r.row_id]||STC[r.row_id].busy).map(r=>loadST(r,true)));for(let i=0;i<40&&V.some(r=>STC[r.row_id]&&STC[r.row_id].busy);i++)await new Promise(z=>setTimeout(z,100))};
  const totO=(r,m,sx)=>tot(m)+(OT_DEFAULT_HRS[r.contractor]?(ot(r.grp,m,r.contractor,sx)||0)*OT_DEFAULT_HRS[r.contractor]:0);
- const netOf=(r,sx)=>{const c=STC[r.row_id];if(!c||!c.st)return undefined;const m=r[sx];if(!m||m.basic==null)return null;const x=salStructCalc({basic:m.basic,hra:m.hra,incentive:m.incentive,van:c.van,otRate:otFix(r.contractor,sx)},c.st);return x.net};
- const gcells=(r,sx)=>{const m=r[sx];if(!m||m.basic==null)return '<td class="e">-</td><td class="e">-</td><td class="e">-</td><td class="e">-</td>';const n=netOf(r,sx);return '<td>'+nf(m.basic)+'</td><td>'+nf(m.hra)+'</td><td style="font-weight:700">'+(n===undefined?'...':nf(n))+'</td><td class="tt">'+nf(totO(r,m,sx))+'</td>'};
- const sumc=(r,sx)=>{const m=r[sx];return m&&m.basic!=null?'<b>'+nf(totO(r,m,sx))+'</b>':'<span style="color:#7d8fb5">-</span>'};
+ const netOf=(r,sx)=>{const c=STC[r.row_id];if(!c||!c.st)return undefined;const m=r[sx];if(!m||m.basic==null)return null;const x=salStructCalc({basic:m.basic,hra:m.hra,incentive:m.incentive,van:c.van,otRate:otFix(r.contractor,sx),borne:c.st.borne},c.st);return x.net};
+  const grossOf=(r,sx)=>{const c=STC[r.row_id],m=r[sx];if(c&&c.st&&c.st.borne&&m&&m.basic!=null)return salStructCalc({basic:m.basic,hra:m.hra,incentive:m.incentive,van:c.van,borne:true},c.st).gpay;return totO(r,m,sx)};
+ const gcells=(r,sx)=>{const m=r[sx];if(!m||m.basic==null)return '<td class="e">-</td><td class="e">-</td><td class="e">-</td><td class="e">-</td>';const n=netOf(r,sx);return '<td>'+nf(m.basic)+'</td><td>'+nf(m.hra)+'</td><td style="font-weight:700">'+(n===undefined?'...':nf(n))+'</td><td class="tt">'+nf(grossOf(r,sx))+'</td>'};
+ const sumc=(r,sx)=>{const m=r[sx];return m&&m.basic!=null?'<b>'+nf(grossOf(r,sx))+'</b>':'<span style="color:#7d8fb5">-</span>'};
  const draw=()=>{const fc=$('#scf').value,fg=$('#scg').value;VIS=all.filter(r=>(!fc||r.contractor===fc)&&(!fg||r.grp===fg));
   const tb=(V,exp)=>`<table class="sct sce"><tr><th rowspan="2" style="text-align:left">Contractor <span class="mut" style="font-weight:400;color:#dbe7fb">(click to expand)</span></th><th rowspan="2">Group</th><th class="m" colspan="4">MALE (per day)</th><th class="f" colspan="4">FEMALE (per day)</th><th class="hm" colspan="3" style="background:#1f3f7a">HEAD COUNT</th></tr>
   <tr><th class="m">Basic</th><th class="m">HRA</th><th class="m">Net salary</th><th class="m">Gross / day</th><th class="f">Basic</th><th class="f">HRA</th><th class="f">Net salary</th><th class="f">Gross / day</th><th class="hm">Male</th><th class="hf">Female</th><th style="background:#1f3f7a">Total</th></tr>
@@ -2986,7 +2989,7 @@ const stCalc=(r,c)=>{
   const GC={'Migrant':'B8860B','12 HR Migrant':'2E8B57'};
   VIS.forEach((r,ix)=>{const row=ws.getRow(rn);row.height=22;const zb=ix%2?'F6F9FE':'FFFFFF';
    const T=(r.n_male??0)+(r.n_female??0);
-   const gv=(m,sx)=>{if(!m||m.basic==null)return ['-','-','-','-'];const n=netOf(r,sx);return [m.basic,m.hra,n==null?'-':Math.round(n*100)/100,totO(r,m,sx)]};
+   const gv=(m,sx)=>{if(!m||m.basic==null)return ['-','-','-','-'];const n=netOf(r,sx);return [m.basic,m.hra,n==null?'-':Math.round(n*100)/100,Math.round(grossOf(r,sx)*100)/100]};
    const vals=[r.contractor,r.grp,...gv(r.male,'male'),...gv(r.female,'female'),r.n_male??0,r.n_female??0,T];
    vals.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;const isG=i===5||i===9;sty(c,{bg:i===12?'E3EBF8':i===1?(GC[r.grp]||'3F73BD'):isG?'BDD5F3':zb,al:i===0?'left':(i>=2&&i<=9)?'right':'center',b:i===0||i===12||i===1||isG||i===4||i===8,fc:i===1?'FFFFFF':(v==='-'?'7D8FB5':'0B2250'),nf:i>=2&&i<=9&&v!=='-'?NUM:(i>=10?'0':undefined)})});
    rn++;
@@ -3007,7 +3010,7 @@ const stCalc=(r,c)=>{
    P('Head count',r.n_male??0,r.n_female??0,{nf:'0',sz:14});
    MG(q,5,7,'Total head count',{bg:'1F3F7A',fc:'FFFFFF',al:'left',b:true,sz:10});MG(q,8,11,tn,{bg:'1F3F7A',fc:'FFFFFF',b:true,sz:16,nf:'0'});q++;
    const g=k=>[Cm.male?Cm.male[k]:'-',Cm.female?Cm.female[k]:'-'];
-   [['Gross / day','g',1],['Net salary (take home) / day','net',1],['Per head inc GST / day','inc',1],['Per head per month ('+st.days+' days) inc GST','inc',st.days]].forEach(([lb,k,mu])=>{const [m,f]=g(k);P(lb,typeof m==='number'?Math.round(m*mu*100)/100:m,typeof f==='number'?Math.round(f*mu*100)/100:f,{})});
+   [['Gross / day',st.borne?'gpay':'g',1],['Net salary (take home) / day','net',1],['Per head inc GST / day','inc',1],['Per head per month ('+st.days+' days) inc GST','inc',st.days]].forEach(([lb,k,mu])=>{const [m,f]=g(k);P(lb,typeof m==='number'?Math.round(m*mu*100)/100:m,typeof f==='number'?Math.round(f*mu*100)/100:f,{})});
    ws.mergeCells(q,5,q+1,11);const nt=ws.getCell(q,5);nt.value='Daily-wage employees, active, with attendance in the previous or current month.'+(x0>0?' '+x0+' active employee'+(x0===1?'':'s')+' with no attendance in these 2 months not counted.':'');sty(nt,{fc:'44557A',al:'left',sz:9,wr:true});q+=2;
    rn=Math.max(endL,q-1)+2});
   ws.mergeCells(rn,1,rn,13);const nt=ws.getCell(rn,1);nt.value='OT / hr is calculated, not stored (Migrant: Total per day / '+hrs+'; Non Migrant: Basic / '+hrs+' x '+mult+'; 12 HR Migrant: none). Pavithra Migrant and Vinayak Migrant: Gross / day includes the default 4 hrs OT. A dash means that gender has no default for this contractor.';nt.font={name:'Calibri',size:9,italic:true,color:{argb:'FF5A6B8C'}};nt.alignment={wrapText:true,vertical:'top'};ws.getRow(rn).height=26;
