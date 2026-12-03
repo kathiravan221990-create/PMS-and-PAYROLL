@@ -993,6 +993,8 @@ async function empForm(e,reload){const isNew=!e;
    m.addEventListener('mousedown',ev=>{if(ev.target===m)back()})}else back()}}
 
 
+function exAvg(X,dim,d,fixedOK){const A={};(X.emps||[]).forEach(e=>{if(e.doj&&e.doj>d)return;if(e.inactive_from&&e.inactive_from<=d)return;const mon=e.pay_type==='Monthly';if(!fixedOK&&mon)return;const b=Number(e.basic)||0,h=Number(e.hra)||0,inc=Number(e.incentive)||0,dB=mon?b/dim:b,w=dB+(mon?h/dim:h)+inc;const a=A[e.contractor_id]||(A[e.contractor_id]={all:[],off:[],nh:[]});const o={w,b:e.pf_applicable!==false?dB:0,e:e.esi_applicable!==false?w:0};a.all.push(o);if(e.paid_weekly_off)a.off.push(o);if(e.nh_ph_applicable)a.nh.push(o)});const m=l=>l.length?{w:l.reduce((s,o)=>s+o.w,0)/l.length,b:l.reduce((s,o)=>s+o.b,0)/l.length,e:l.reduce((s,o)=>s+o.e,0)/l.length}:null;const R={};Object.entries(A).forEach(([k,a])=>{const all=m(a.all)||{w:0,b:0,e:0};R[k]={all,off:m(a.off)||all,nh:m(a.nh)||all}});return R}
+function exWage(av,n){const z={w:0,b:0,e:0};if(!av)return z;[[av.off,n.xo],[av.nh,n.xn],[av.all,(n.xw||0)+(n.xc||0)]].forEach(([x,c])=>{z.w+=x.w*c;z.b+=x.b*c;z.e+=x.e*c});return z}
 VIEWS.dashboard=async()=>{
  const _modeP=sb.schema('payroll_api').rpc('mode_get').then(mm=>{if(!mm.error&&mm.data)window._dmode=String(mm.data).toUpperCase()==='ULTRA'?'ultra':'lite'}).catch(_=>{});
  const ADM=payRole()==='admin';
@@ -1013,6 +1015,7 @@ VIEWS.dashboard=async()=>{
   const dim=new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate();
   const rl=X.rules||{},hpd=Number(rl.day_hours)||8,div=Number(rl.monthly_ot_fixed_days)||26,otm=Number(rl.ot_multiplier_non_migrant)||1.5,hx=Number(rl.holiday_premium_basic_x)||2;
   const terms=Object.fromEntries((X.terms||[]).map(t=>[t.contractor_id,t]));
+  const XFp=window._dx||(window._dx=Object.assign({xo:1,xn:1,xw:1,xc:1,x12:1},LS('xf')||{}));const AVm=exAvg(X,dim,d,true);
   const by={};const VANR=100;const Z=()=>({ebp:0,gxe:0,vn:0,vh:0,mp:0,fp:0,ma:0,fa:0,off:0,ne:0,pay:0,ot:0,eb:0,gx:0,wm:0,wf:0,oh:0,xo:0,xn:0,xw:0,xc:0,x12:0});const U=window._dmode==='ultra';
   const T=Z();let any=0,abs7=0,pend=0;
   {CACHE.ex=CACHE.ex||{};try{await Promise.all(days.filter(x=>!CACHE.ex[x]).map(async x=>{CACHE.ex[x]=(await call(P('mandays_ultra_day',{p_date:x})))||[]}))}catch(_){}}
@@ -1027,7 +1030,7 @@ VIEWS.dashboard=async()=>{
    const otFull=mig?(((mon?(b+h)/div:b+h)+inc)/hpd):((mon?b/div:b)/hpd*otm);
    const otRate=(e.grp==='12 HR Migrant'||e.ot_applicable===false)?0:otFull;
    if(code==='P'||code==='HD'){add(f?'fp':'mp');const k=code==='HD'?.5:1;if(e.van_basis&&e.van_basis!=='none'){sum('vn',k);add('vh')}const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P')?(Number(e.sunday_rate)||0):0;
-    if(e.grp==='12 HR Migrant')sum('x12',.5);sum('oh',ot);sum('pay',wage+otp+sun);sum(f?'wf':'wm',wage+otp+sun);sum('ot',otp);sum('gx',wage+otp+sun);sum('eb',dayB*k);if(e.pf_applicable!==false)sum('ebp',dayB*k);if(e.esi_applicable!==false)sum('gxe',wage+otp+sun)}
+    if(e.grp==='12 HR Migrant'){sum('x12',.5);if(!U||XFp.x12){const ew=(dayB+dayH+inc)*.5;sum('pay',ew);sum(f?'wf':'wm',ew);sum('gx',ew);sum('eb',dayB*.5);if(e.pf_applicable!==false)sum('ebp',dayB*.5);if(e.esi_applicable!==false)sum('gxe',ew)}}sum('oh',ot);sum('pay',wage+otp+sun);sum(f?'wf':'wm',wage+otp+sun);sum('ot',otp);sum('gx',wage+otp+sun);sum('eb',dayB*k);if(e.pf_applicable!==false)sum('ebp',dayB*k);if(e.esi_applicable!==false)sum('gxe',wage+otp+sun)}
    else if(code==='NH/PH'){add('off');if(ot>0){sum('oh',ot);const hp=dayB/hpd*hx*ot;sum('pay',hp);sum(f?'wf':'wm',hp);sum('ot',hp);sum('gx',hp);if(e.esi_applicable!==false)sum('gxe',hp)}}
    else if(code==='OFF')add('off');
    else if(code==='L'||code==='LOP'||code==='ESIL'){add(f?'fa':'ma');let n=0;for(let q=dn;q>=1;q--){const z=(e.days||[]).find(y=>y.d===q);if(z&&(z.code==='L'||z.code==='LOP'||z.code==='ESIL'))n++;else break}if(n>=7&&LASTD)abs7++}
@@ -1036,7 +1039,7 @@ VIEWS.dashboard=async()=>{
     (CACHE.ex[dY]).forEach(z=>{const R=by[z.contractor_id];if(!R)return;R.xo+=+z.paid_off;R.xn+=+z.nh_paid;R.xw+=+z.nh_worked;R.xc+=+z.comp;T.xo+=+z.paid_off;T.xn+=+z.nh_paid;T.xw+=+z.nh_worked;T.xc+=+z.comp})}catch(_){toast('Could not read ULTRA extras for this day',true)}}}
   const rows=Object.entries(by).map(([id,R])=>Object.assign(R,{id})).sort((a,b)=>a.name.localeCompare(b.name));
   if(!any){$('#dbody').innerHTML='<div class="card"><span class="mut">No employees on the roster for this day. Open the month on the Months page first.</span></div>';return}
-  let PF=0,ES=0,SV=0;rows.forEach(r=>{const t=terms[r.id]||{};r.pf=Math.round(r.ebp*(Number(t.epf_rate)||0));r.es=Math.round(r.gxe*(Number(t.esic_rate)||0));r.gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);r.sv=Math.round(t.service_mode==='percent_gross'?r.gx*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?(r.mp+r.fp)*(Number(t.service_rate)||0):0);PF+=r.pf;ES+=r.es;SV+=r.sv});
+  let PF=0,ES=0,SV=0;rows.forEach(r=>{const t=terms[r.id]||{};{const ex=exWage(AVm[r.id],{xo:U?(XFp.xo?r.xo:0):r.xo,xn:U&&XFp.xn?r.xn:0,xw:U&&XFp.xw?r.xw:0,xc:U&&XFp.xc?r.xc:0});r.pay+=ex.w;r.gx+=ex.w;r.ebp+=ex.b;r.gxe+=ex.e;T.pay+=ex.w;T.gx+=ex.w;T.ebp+=ex.b;T.gxe+=ex.e}r.pf=Math.round(r.ebp*(Number(t.epf_rate)||0));r.es=Math.round(r.gxe*(Number(t.esic_rate)||0));r.gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);r.sv=Math.round(t.service_mode==='percent_gross'?r.gx*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?(r.mp+r.fp)*(Number(t.service_rate)||0):0);PF+=r.pf;ES+=r.es;SV+=r.sv});
   const P1=T.mp+T.fp,A1=T.ma+T.fa,MK='dm|'+KEY;const XF=window._dx||(window._dx=Object.assign({xo:1,xn:1,xw:1,xc:1,x12:1},LS('xf')||{}));const XS=r=>U?(XF.xo?r.xo:0)+(XF.xn?r.xn:0)+(XF.xw?r.xw:0)+(XF.xc?r.xc:0)+(XF.x12?r.x12:0):r.xo+r.x12;const MD=r=>(r.mp+r.fp)+r.oh/hpd+XS(r),q1=n=>(Math.round(n*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1});
   $('#dbody').innerHTML=`<div class="mst" style="max-width:none;grid-template-columns:repeat(${U?8:6},minmax(130px,1fr))">
    <div class="c"><small>Present today</small><b class="good">${P1}</b></div><div class="c"><small>Total OT hours</small><b>${q1(T.oh)}</b></div><div class="c"><small>Today's mandays</small><b class="good">${q1(MD(T))}</b><small style="display:block;margin-top:2px">${P1} + ${q1(T.oh)}h ÷ ${hpd}${XS(T)?` + ${q1(XS(T))} extra`:''}</small></div><div class="c"><small>Absent today</small><b class="red">${A1}</b></div>
@@ -1110,6 +1113,7 @@ VIEWS.analysis=async()=>{
   const terms=Object.fromEntries((X.terms||[]).map(t=>[t.contractor_id,t]));const VANR=100;
   const XF=window._dx||(window._dx=Object.assign({xo:1,xn:1,xw:1,xc:1,x12:1},LS('xf')||{}));
   const MK='dm|'+KEY;const svOn=LS(MK+'|sv')!==false;
+  const AV=exAvg(X,dim,d,!!O.f),XFa=XF;
   const E={},C={};
   const Zc=()=>({h:0,oh:0,xo:0,xn:0,xw:0,xc:0,x12:0});
   for(const dY of days){const dn=Number(dY.slice(8)),isSun=new Date(dY+'T00:00:00Z').getUTCDay()===0;
@@ -1123,7 +1127,7 @@ VIEWS.analysis=async()=>{
     if(code==='P'||code==='HD'){const k=code==='HD'?.5:1;R.pr++;R.k+=k;CC.h++;R.bas+=dayB*k;R.hra+=dayH*k;R.inc+=inc*k;
      if(isSun&&code==='P')R.sun+=(Number(e.sunday_rate)||0);
      if(e.van_basis&&e.van_basis!=='none')R.van+=k;
-     if(e.grp==='12 HR Migrant'){R.x12+=.5;CC.x12+=.5}
+     if(e.grp==='12 HR Migrant'){R.x12+=.5;CC.x12+=.5;if(!U||XF.x12){R.bas+=dayB*.5;R.hra+=dayH*.5;R.inc+=inc*.5}}
      R.oh+=ot;CC.oh+=ot;
      if(e.grp==='Migrant'){const a=Math.min(ot,4);R.aH+=a;R.pH+=ot-a;R.aA+=a*otRate;R.pA+=(ot-a)*otRate}
      else if(e.grp!=='12 HR Migrant'){R.pH+=ot;R.pA+=ot*otRate}}
@@ -1134,8 +1138,8 @@ VIEWS.analysis=async()=>{
   const XS=r=>U?(XF.xo?r.xo:0)+(XF.xn?r.xn:0)+(XF.xw?r.xw:0)+(XF.xc?r.xc:0)+(XF.x12?r.x12:0):r.xo+r.x12;
   const rows=Object.entries(C).map(([id,z])=>{const t=terms[id]||{};const es=emps.filter(r=>String(r.cid)===String(id));
    const o=Object.assign({},z,{id,name:(es[0]&&es[0].con)||((cs.find(c=>String(c.id)===String(id))||{}).name)||id,L:es});
-   const s=k=>es.reduce((a,r)=>a+r[k],0);o.h=es.reduce((a,r)=>a+r.pr,0);o.wage=s('wage');o.ota=s('ota');o.otp=s('otp');o.gross=o.wage+o.ota+o.otp;o.vn=s('van');o.van=o.vn*VANR;
-   o.ebp=es.filter(r=>r.pfOK).reduce((a,r)=>a+r.bas,0);o.gxe=es.filter(r=>r.esOK).reduce((a,r)=>a+r.gross,0);
+   const s=k=>es.reduce((a,r)=>a+r[k],0);o.h=es.reduce((a,r)=>a+r.pr,0);const ex=exWage(AV[id],{xo:U?(XF.xo?z.xo:0):z.xo,xn:U&&XF.xn?z.xn:0,xw:U&&XF.xw?z.xw:0,xc:U&&XF.xc?z.xc:0});o.exw=ex.w;o.exb=ex.b;o.exe=ex.e;o.wage=s('wage')+ex.w;o.ota=s('ota');o.otp=s('otp');o.gross=o.wage+o.ota+o.otp;o.vn=s('van');o.van=o.vn*VANR;
+   o.ebp=es.filter(r=>r.pfOK).reduce((a,r)=>a+r.bas,0)+ex.b;o.gxe=es.filter(r=>r.esOK).reduce((a,r)=>a+r.gross,0)+ex.e;
    o.pf=Math.round(o.ebp*(Number(t.epf_rate)||0));o.es=Math.round(o.gxe*(Number(t.esic_rate)||0));
    o.sv=!svOn?0:Math.round(t.service_mode==='percent_gross'?o.gross*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?o.h*(Number(t.service_rate)||0):0);
    o.gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);
@@ -1193,8 +1197,9 @@ VIEWS.analysis=async()=>{
  function sub(c){const es=[...c.L].sort((a,b)=>(a.fx-b.fx)||a.name.localeCompare(b.name));const T=k=>es.reduce((a,r)=>a+r[k],0);
   const th=['Emp ID','Name','Group','Man-days','Basic','HRA','Incentive','Sunday','OT hrs','OT allow. hrs','OT allowance','OT pay hrs','OT rate / hr','OT pay','Gross','PF 12%','ESIC 0.75%','Take home','Gross / day'];
   const tr=es.map(r=>`<tr class="${r.fx?'fx':''}"><td class="l">${esc(r.id)}</td><td class="l">${esc(r.name)}${r.fx?' <span class="mut">fixed</span>':''}</td><td class="l">${esc(r.grp)}</td><td>${f1(r.k)}</td><td>${f0(r.bas)}</td><td>${f0(r.hra)}</td><td>${f0(r.inc)}</td><td>${f0(r.sun)}</td><td>${f2(r.oh)}</td><td>${f2(r.aH)}</td><td>${f0(r.ota)}</td><td>${f2(r.pH)}</td><td>${f2(r.rate)}</td><td>${f0(r.otp)}</td><td><b>${f0(r.gross)}</b></td><td>${f0(r.epf)}</td><td>${f0(r.ees)}</td><td><b>${f0(r.net)}</b></td><td>${f0(r.gd)}</td></tr>`).join('');
-  const tt=`<tr class="tot" style="font-weight:700"><td class="l" colspan="3">TOTAL (${es.length})</td><td>${f1(T('k'))}</td><td>${f0(T('bas'))}</td><td>${f0(T('hra'))}</td><td>${f0(T('inc'))}</td><td>${f0(T('sun'))}</td><td>${f2(T('oh'))}</td><td>${f2(T('aH'))}</td><td>${f0(T('ota'))}</td><td>${f2(T('pH'))}</td><td></td><td>${f0(T('otp'))}</td><td>${f0(T('gross'))}</td><td>${f0(T('epf'))}</td><td>${f0(T('ees'))}</td><td>${f0(T('net'))}</td><td></td></tr>`;
-  return `<div class="an-sub card dk" style="padding:8px"><b style="color:#f6dd8a">${esc(c.name)} · Salary structure</b><div class="scroll"><table class="an-t"><thead><tr>${th.map((h,i)=>`<th class="${i<3?'l':''}">${h}</th>`).join('')}</tr></thead><tbody>${tr}${tt}</tbody></table></div><div class="mut" style="font-size:11px;margin-top:4px">Employer PF ${f0(c.pf)} · ESIC ${f0(c.es)} · service ${f0(c.sv)} · van ${f0(c.van)} are rounded once at contractor level, as on the Dashboard.</div></div>`}
+  const xr=c.exw?`<tr><td class="l" colspan="3">Paid off / NH-PH / comp-off man-days at the contractor's average day wage</td><td></td><td colspan="10"></td><td><b>${f0(c.exw)}</b></td><td colspan="4"></td></tr>`:'';
+  const tt=`<tr class="tot" style="font-weight:700"><td class="l" colspan="3">TOTAL (${es.length})</td><td>${f1(T('k'))}</td><td>${f0(T('bas'))}</td><td>${f0(T('hra'))}</td><td>${f0(T('inc'))}</td><td>${f0(T('sun'))}</td><td>${f2(T('oh'))}</td><td>${f2(T('aH'))}</td><td>${f0(T('ota'))}</td><td>${f2(T('pH'))}</td><td></td><td>${f0(T('otp'))}</td><td>${f0(T('gross')+(c.exw||0))}</td><td>${f0(T('epf'))}</td><td>${f0(T('ees'))}</td><td>${f0(T('net'))}</td><td></td></tr>`;
+  return `<div class="an-sub card dk" style="padding:8px"><b style="color:#f6dd8a">${esc(c.name)} · Salary structure</b><div class="scroll"><table class="an-t"><thead><tr>${th.map((h,i)=>`<th class="${i<3?'l':''}">${h}</th>`).join('')}</tr></thead><tbody>${tr}${xr}${tt}</tbody></table></div><div class="mut" style="font-size:11px;margin-top:4px">Employer PF ${f0(c.pf)} · ESIC ${f0(c.es)} · service ${f0(c.sv)} · van ${f0(c.van)} are rounded once at contractor level, as on the Dashboard.</div></div>`}
  async function show(){try{const A=await compute();if(!A)return;LAST=A;draw(A)}catch(e){toast(cleanErr(e.message||String(e)),true)}}
  document.querySelectorAll('.an-vo .seg button').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;O[k]=k==='f'?+v:v;if(k==='v'){VIEWS.analysis();return}b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));show()});
  $('#ag').onclick=show;$('#ad').onchange=show;$('#amo').onchange=show;$('#ac').onchange=show;
@@ -1236,22 +1241,23 @@ async function anXlsx(A){
  [5,10,22,10,26,8,9,10,12,9,12,9,10,9,9,9,10,9,10,10,9,9,9,10,10,9,9,10,10].forEach((w,i)=>we.getColumn(1+i).width=w);we.getColumn(3).width=24;we.getColumn(4).width=24;we.views=[{state:'frozen',xSplit:3,ySplit:4}];we.autoFilter={from:{row:4,column:1},to:{row:R1,column:29}};
  // Contractors
  ttl(wc,'Contractor-wise cost - '+per,'Formulas read the Employees sheet and Rates. PF / ESIC / service rounded once per contractor, exactly as the Dashboard.');
- const CH=['Contractor','Heads','Extra man-days (paid off, NH/PH, comp, 12 HR)','Man-days','Gross','Van','Gross + van','Employer PF','Employer ESIC','Service charge','Spend excl. GST','GST','Spend incl. GST','Cost per man-day (excl. GST)','Cost per man-day (incl. GST)','Cost per head (excl. GST)','Cost per head (incl. GST)'];hdr(wc,4,CH);
+ const CH=['Contractor','Heads','Extra man-days (paid off, NH/PH, comp, 12 HR)','Man-days','Gross','Van','Gross + van','Employer PF','Employer ESIC','Service charge','Spend excl. GST','GST','Spend incl. GST','Cost per man-day (excl. GST)','Cost per man-day (incl. GST)','Cost per head (excl. GST)','Cost per head (incl. GST)','Wages of extra man-days (average day wage)','of which PF base','of which ESIC base'];hdr(wc,4,CH);
  const E=c=>`Employees!$${c}$${R0}:$${c}$${R1}`;
  rows.forEach((r,i)=>{const x=5+i;const a=wc.getCell(x,1);a.value=r.name;a.font=NM;
   wc.getCell(x,2).value={formula:`SUMIFS(${E('G')},${E('D')},A${x})`};const ex=wc.getCell(x,3);ex.value=+r.exm.toFixed(2);ex.font=BL;
   wc.getCell(x,4).value={formula:`B${x}+SUMIFS(${E('M')},${E('D')},A${x})/Rates!$B$7+C${x}`};
-  wc.getCell(x,5).value={formula:`SUMIFS(${E('T')},${E('D')},A${x})`};wc.getCell(x,6).value={formula:`SUMIFS(${E('Z')},${E('D')},A${x})*Rates!$B$6`};wc.getCell(x,7).value={formula:`E${x}+F${x}`};
-  wc.getCell(x,8).value={formula:`ROUND(SUMIFS(${E('I')},${E('D')},A${x},${E('U')},"Yes")*${LK('B','A'+x)},0)`};wc.getCell(x,9).value={formula:`ROUND(SUMIFS(${E('T')},${E('D')},A${x},${E('V')},"Yes")*${LK('C','A'+x)},0)`};
+  wc.getCell(x,5).value={formula:`SUMIFS(${E('T')},${E('D')},A${x})+R${x}`};wc.getCell(x,6).value={formula:`SUMIFS(${E('Z')},${E('D')},A${x})*Rates!$B$6`};wc.getCell(x,7).value={formula:`E${x}+F${x}`};
+  wc.getCell(x,8).value={formula:`ROUND((SUMIFS(${E('I')},${E('D')},A${x},${E('U')},"Yes")+S${x})*${LK('B','A'+x)},0)`};wc.getCell(x,9).value={formula:`ROUND((SUMIFS(${E('T')},${E('D')},A${x},${E('V')},"Yes")+T${x})*${LK('C','A'+x)},0)`};
   wc.getCell(x,10).value={formula:A.svOn?`IF(${LK('E','A'+x)}="percent_gross",ROUND(E${x}*${LK('F','A'+x)},0),IF(${LK('E','A'+x)}="per_man_day",ROUND(B${x}*${LK('F','A'+x)},0),0))`:'0'};
   wc.getCell(x,11).value={formula:`E${x}+F${x}+H${x}+I${x}+J${x}`};wc.getCell(x,12).value={formula:`K${x}*${LK('D','A'+x)}`};wc.getCell(x,13).value={formula:`K${x}+L${x}`};
   wc.getCell(x,14).value={formula:`IFERROR(K${x}/D${x},0)`};wc.getCell(x,15).value={formula:`IFERROR(M${x}/D${x},0)`};wc.getCell(x,16).value={formula:`IFERROR(K${x}/B${x},0)`};wc.getCell(x,17).value={formula:`IFERROR(M${x}/B${x},0)`};
-  for(let k=1;k<=17;k++){const c=wc.getCell(x,k);c.border=BD;c.fill=i%2?B2:B1;if(!c.font||!c.font.name)c.font=NM;if(k>1)c.numFmt=(k===2||k===3||k===4)?'#,##0.0':'#,##0'}});
+  [[18,r.exw],[19,r.exb],[20,r.exe]].forEach(([k,v])=>{const c=wc.getCell(x,k);c.value=+(v||0).toFixed(2);c.font=BL});
+  for(let k=1;k<=20;k++){const c=wc.getCell(x,k);c.border=BD;c.fill=i%2?B2:B1;if(!c.font||!c.font.name)c.font=NM;if(k>1)c.numFmt=(k===2||k===3||k===4)?'#,##0.0':'#,##0'}});
  const cr1=4+rows.length;let ctr=cr1+1;const mrow=(A.manV||A.manO)?ctr:null;
  if(mrow){wc.getCell(mrow,1).value='Manual entries (Dashboard: extra van + other)';wc.getCell(mrow,6).value=+A.manV.toFixed(2);wc.getCell(mrow,11).value=+(A.manV+A.manO).toFixed(2);wc.getCell(mrow,13).value={formula:`K${mrow}`};[1,6,11,13].forEach(k=>{wc.getCell(mrow,k).font=k===1?NM:BL});for(let k=1;k<=17;k++){wc.getCell(mrow,k).border=BD;wc.getCell(mrow,k).numFmt='#,##0'}ctr++}
  wc.getCell(ctr,1).value='TOTAL';for(let k=1;k<=17;k++){const c=wc.getCell(ctr,k);c.fill=SB;c.border=BD;c.font=BO;if(k>1&&k<=13){const L=wc.getColumn(k).letter;c.value={formula:`SUM(${L}5:${L}${ctr-1})`};c.numFmt=(k<=4)?'#,##0.0':'#,##0'}}
  const tl=(col,div)=>({formula:`IFERROR(${col}${ctr}/${div}${ctr},0)`});wc.getCell(ctr,14).value=tl('K','D');wc.getCell(ctr,15).value=tl('M','D');wc.getCell(ctr,16).value=tl('K','B');wc.getCell(ctr,17).value=tl('M','B');[14,15,16,17].forEach(k=>wc.getCell(ctr,k).numFmt='#,##0');
- [34,9,18,10,12,10,12,12,12,12,14,11,14,16,16,16,16].forEach((w,i)=>wc.getColumn(1+i).width=w);wc.views=[{state:'frozen',xSplit:1,ySplit:4}];
+ [34,9,18,10,12,10,12,12,12,12,14,11,14,16,16,16,16,18,12,12].forEach((w,i)=>wc.getColumn(1+i).width=w);wc.views=[{state:'frozen',xSplit:1,ySplit:4}];
  // Summary
  ttl(ws,'Analysis - '+per,'Same man-days and costs as the Payroll Live Dashboard. Everything below is a formula.');
  hdr(ws,4,['Measure','Value','Note']);
