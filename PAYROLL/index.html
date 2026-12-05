@@ -1305,6 +1305,15 @@ table.hlx .nm{font-size:19px}
  $('#ax').onclick=async()=>{try{if(!LAST)await show();if(LAST)await (O.v==='r'?crXlsx(LAST):anXlsx(LAST))}catch(e){toast(cleanErr(e.message||String(e)),true)}};
  await show()};
 
+function xlTheme(ws,o){
+ const bk={style:'thin',color:{argb:'FF000000'}},BDK={top:bk,left:bk,bottom:bk,right:bk};
+ const HF={type:'pattern',pattern:'solid',fgColor:{argb:'FF0B2A5B'}};
+ for(let r=o.r0;r<=o.r1;r++){const isH=r===o.hdr||(o.tot||[]).includes(r);
+  for(let c=1;c<=o.c1;c++){const cell=ws.getCell(r,c);
+   if(isH){cell.fill=HF;cell.font={name:'Arial',bold:true,size:10,color:{argb:'FFFFD700'}};cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
+   else{cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if((o.hl||[]).includes(c)||(o.hlRows||[]).includes(r)){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE08A'}};cell.font=Object.assign({},cell.font,{bold:true})}}
+   cell.border=BDK}}
+ (o.plain||[]).forEach(([r,c])=>{const cell=ws.getCell(r,c);cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}})})}
 async function anXlsx(A){
  const {rows,tot,emps,rl,pfE,esE,VANR,hpd}=A;const wb=new ExcelJS.Workbook();wb.calcProperties={fullCalcOnLoad:true};
  const F='Arial',HB={type:'pattern',pattern:'solid',fgColor:{argb:'FF2F5597'}},B1={type:'pattern',pattern:'solid',fgColor:{argb:'FFDCE6F5'}},B2={type:'pattern',pattern:'solid',fgColor:{argb:'FFEEF3FB'}},FX={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF2CC'}},SB={type:'pattern',pattern:'solid',fgColor:{argb:'FFB4C7E7'}};
@@ -1313,7 +1322,7 @@ async function anXlsx(A){
  const ttl=(ws,t,s)=>{ws.getCell('A1').value=t;ws.getCell('A1').font={name:F,bold:true,size:14,color:{argb:'FF1F3864'}};ws.getCell('A2').value=s;ws.getCell('A2').font={name:F,italic:true,size:9,color:{argb:'FF595959'}}};
  const per=A.MODEV?('Month '+A.mo):('Day '+A.d);const BL={name:F,size:10,color:{argb:'FF0000FF'}},NM={name:F,size:10},BO={name:F,size:10,bold:true};
  // Rates
- const ws=wb.addWorksheet('Summary');const wc=wb.addWorksheet('Contractors');const we=wb.addWorksheet('Employees');const wr=wb.addWorksheet('Rates');ttl(wr,'Rates & contractor terms - '+per,'Blue = inputs from Payroll Live. Change here and every sheet recalculates.');
+ const ws=wb.addWorksheet('Summary');const wc=wb.addWorksheet('Contractors');const we=wb.addWorksheet('Employees');const wr=wb.addWorksheet('Rates');ttl(wr,'Rates & contractor terms - '+per,'Inputs from Payroll Live. Change here and every sheet recalculates.');
  [['Employee PF rate (on Basic)',pfE,'0.0%'],['Employee ESIC rate (on Gross)',esE,'0.00%'],['Van per man-day (Rs)',VANR,'#,##0'],['Hours per day',hpd,'0']].forEach((x,i)=>{wr.getCell(4+i,1).value=x[0];wr.getCell(4+i,1).font=NM;const c=wr.getCell(4+i,2);c.value=x[1];c.font=BL;c.numFmt=x[2]});
  hdr(wr,9,['Contractor','Employer PF','Employer ESIC','GST','Service mode','Service rate']);
  const terms=Object.fromEntries((A.terms?Object.values(A.terms):[]).map(t=>[String(t.contractor_id),t]));
@@ -1321,7 +1330,7 @@ async function anXlsx(A){
  const c0=10,c1=9+rows.length;[34,13,14,8,16,13].forEach((w,i)=>wr.getColumn(1+i).width=w);
  const LK=(col,x)=>`INDEX(Rates!$${col}$${c0}:$${col}$${c1},MATCH(${x},Rates!$A$${c0}:$A$${c1},0))`;
  // Employees
- ttl(we,'Salary structure - '+per,'One row per employee, contractor-wise. Fixed-salary employees highlighted yellow. Blue = from Payroll Live, black = formula.');
+ ttl(we,'Salary structure - '+per,'One row per employee, contractor-wise. Fixed-salary employees highlighted yellow.');
  const H=['Sl','Emp ID','Name','Contractor','Group','Block','Days present','Man-days (present + paid OT hrs ÷ 8 + extra days)','Basic pay','HRA','Incentive','Sunday pay','OT hrs worked','OT allowance hrs','OT rate / hr','OT allowance','OT pay hrs','OT pay','Holiday premium + extra man-day wages (paid off, NH/PH, comp)','Gross salary','PF eligible','ESI eligible','Employee PF','Employee ESIC','Take home','Van man-days','Wage / man-day','Gross / man-day','Net / man-day','Employer PF','Employer ESIC','Service charge','Total before GST (as billed)','GST rate','Cost / day worked (excl. GST)','Cost / man-day (excl. GST)','Cost / man-day (incl. GST)','OT hrs counted in man-days (paid OT only)'];
  hdr(we,4,H);const list=[...emps].sort((a,b)=>a.con.localeCompare(b.con)||(a.fx-b.fx)||a.name.localeCompare(b.name));const R0=5;
  list.forEach((r,i)=>{const x=R0+i;const vals=[i+1,r.id,r.name,r.con,r.grp,r.fx?'FIXED SALARY':'Daily',r.pr,+r.md.toFixed(2),+(r.bas+r.xb).toFixed(2),+r.hra.toFixed(2),+r.inc.toFixed(2),+r.sun.toFixed(2),+r.oh.toFixed(2),+r.aH.toFixed(2),+r.rate.toFixed(4)];
@@ -1376,6 +1385,8 @@ async function anXlsx(A){
  ws.getCell('C7').value={formula:`INDEX(${NMc},MATCH(B7,${G},0))&" ("&INDEX(${E('D')},MATCH(B7,${G},0))&")"`};ws.getCell('C8').value={formula:`INDEX(${NMc},MATCH(B8,${G},0))&" ("&INDEX(${E('D')},MATCH(B8,${G},0))&")"`};
  [34,18,60].forEach((w,i)=>ws.getColumn(1+i).width=w);
 
+ xlTheme(we,{r0:4,r1:TR,c1:38,hdr:4,tot:[TR],hl:[8,36,37]});xlTheme(wc,{r0:4,r1:ctr,c1:16,hdr:4,tot:[ctr],hl:[4,14,15]});xlTheme(ws,{r0:4,r1:4+S.length,c1:3,hdr:4,hlRows:[6,16,17]});xlTheme(wr,{r0:9,r1:9+rows.length,c1:6,hdr:9,plain:[[1,1],[2,1],[4,1],[4,2],[5,1],[5,2],[6,1],[6,2],[7,1],[7,2]]});[4,5,6,7].forEach(r=>[1,2].forEach(c=>{const k={style:'thin',color:{argb:'FF000000'}};wr.getCell(r,c).border={top:k,left:k,bottom:k,right:k}}));
+ [we,wc,ws,wr].forEach(w=>{['A1','A2'].forEach(a=>{w.getCell(a).font=Object.assign({},w.getCell(a).font||{},{color:{argb:'FF000000'}})})});we.getCell(TR+1,3).font=Object.assign({},we.getCell(TR+1,3).font,{color:{argb:'FF000000'}});
  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Cost_Analysis_'+(A.MODEV?A.mo:A.d)+'.xlsx');toast('Excel downloaded')}
 
 function fh(n){return (Math.round(n*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1})}
@@ -1409,7 +1420,7 @@ async function crXlsx(A){
  const hdr=(ws,labels)=>{labels.forEach((t,i)=>{const c=ws.getCell(4,1+i);c.value=t;c.fill=HB;c.font={name:F,bold:true,color:{argb:'FFFFFFFF'},size:10};c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=BD});ws.getRow(4).height=44};
  const ttl=(ws,t,s)=>{ws.getCell('A1').value=t;ws.getCell('A1').font={name:F,bold:true,size:14,color:{argb:'FF1F3864'}};ws.getCell('A2').value=s;ws.getCell('A2').font={name:F,italic:true,size:9,color:{argb:'FF595959'}}};
  const wd=wb.addWorksheet('Day-wise'),wm=wb.addWorksheet('Month-wise');const n=A.rows.length;
- ttl(wd,'Cost report - day-wise '+A.a+' to '+A.b,'Blue = daily figures from Payroll Live (same rules as the Dashboard). Totals, GST-inclusive cost and per man-day are formulas. Sundays shaded.');
+ ttl(wd,'Cost report - day-wise '+A.a+' to '+A.b,'Daily figures from Payroll Live (same rules as the Dashboard). Totals, GST-inclusive cost and per man-day are formulas. Sundays shaded.');
  const H=['Date','Day','Month','Heads (present)','Man-days','Wages','OT','Employer PF','Employer ESIC','Service charge','Van','Manual entries','Total excl. GST','GST','Total incl. GST','Cost per man-day (excl. GST)','Cost per man-day (incl. GST)'];hdr(wd,H);
  const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
  A.rows.forEach((r,i)=>{const x=5+i;[r.date,DN[new Date(r.date+'T00:00:00Z').getUTCDay()],r.date.slice(0,7),r.h,+r.md.toFixed(3),Math.round(r.wage),Math.round(r.ot),r.pf,r.es,r.sv,r.van,Math.round(r.man),null,+r.gst.toFixed(2)].forEach((v,j)=>{if(v===null)return;const c=wd.getCell(x,1+j);c.value=v;c.font=BL});
@@ -1430,6 +1441,8 @@ async function crXlsx(A){
  for(let k=2;k<=14;k++){const L=wm.getColumn(k).letter;wm.getCell(MT,k).value={formula:`SUM(${L}5:${L}${MT-1})`}}wm.getCell(MT,4).numFmt='#,##0.0';
  wm.getCell(MT,15).value={formula:`IFERROR(L${MT}/D${MT},0)`};wm.getCell(MT,16).value={formula:`IFERROR(N${MT}/D${MT},0)`};
  [12,9,10,10,11,10,11,11,10,9,10,13,11,13,14,14].forEach((w,i)=>wm.getColumn(1+i).width=w);wm.views=[{state:'frozen',xSplit:1,ySplit:4}];
+ xlTheme(wd,{r0:4,r1:TR,c1:17,hdr:4,tot:[TR],hl:[5,16,17]});xlTheme(wm,{r0:4,r1:MT,c1:16,hdr:4,tot:[MT],hl:[4,15,16]});
+ [wd,wm].forEach(w=>{['A1','A2'].forEach(a=>{w.getCell(a).font=Object.assign({},w.getCell(a).font||{},{color:{argb:'FF000000'}})})});
  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Cost_Report_'+A.a+'_to_'+A.b+'.xlsx');toast('Excel downloaded')}
 
 VIEWS.costreport=async()=>{
