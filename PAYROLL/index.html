@@ -1963,8 +1963,8 @@ VIEWS.revisions=async()=>{
 VIEWS.contractors=async()=>{REVMODE='con';await VIEWS.revisions()};
 async function revisionPage(){
  const [rc0,el]=await Promise.all([call(P('rates_current')),call(P('employees_list',{p_active:true,p_limit:1000}))]);
- const GEN=Object.fromEntries(el.map(e=>[e.emp_id,String(e.gender||'').trim()]));
- RATES=rc0.map(x=>({...x,gender:GEN[x.emp_id]||''}));PENDR={};SELR=new Set();
+ const GEN=Object.fromEntries(el.map(e=>[e.emp_id,String(e.gender||'').trim()])),DOJ=Object.fromEntries(el.map(e=>[e.emp_id,e.doj||null]));
+ RATES=rc0.map(x=>({...x,gender:GEN[x.emp_id]||'',doj:DOJ[x.emp_id]}));PENDR={};SELR=new Set();
  if($('#ttl'))$('#ttl').innerHTML=I('rev')+' New Rate Revision';
  const cons=[...new Map(RATES.map(x=>[x.contractor_id,x.contractor])).entries()];
  $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="bk">${bt('x','Back to revisions')}</button></div>
@@ -1972,7 +1972,7 @@ async function revisionPage(){
  <div class="card"><h2>2. Choose employees</h2><div class="row noprint"><label>Contractor<select id="rc"><option value="">All contractors</option>${cons.map(([i,n])=>`<option value="${i}">${esc(n)}</option>`).join('')}</select></label>
  <label>Group<select id="rg"><option value="">All</option><option>Non Migrant</option><option>Migrant</option><option>12 HR Migrant</option></select></label>
  <label>Gender<select id="rgn"><option value="">All</option><option>Male</option><option>Female</option></select></label>
- <label>Search<input id="rs" placeholder="ID or name"></label>
+ <label>Experience<select id="rxb"></select></label><label>Search<input id="rs" placeholder="ID or name"></label>
  <button class="b l" id="rsa">${bt('plus','Select all shown')}</button><button class="b l" id="rsn">Select none</button><span class="mut" id="rcnt"></span></div></div>
  <div class="card"><h2>3. Set the new rate for selected</h2><div class="rvbx noprint">
  ${[['basic','BASIC'],['hra','HRA'],['incentive','INCENTIVE']].map(([k,t])=>`<div class="rvb"><b>${t}</b><label>Method<select id="bm_${k}"><option value="set">Set to amount</option><option value="add">Add amount (₹)</option><option value="sub">Decrease amount (₹)</option><option value="pct">Increase by %</option></select></label><label>Value<input class="n" id="bv_${k}" type="number" step="0.01" placeholder="no change"></label></div>`).join('')}
@@ -1983,13 +1983,18 @@ async function revisionPage(){
  $('#bk').onclick=()=>go('revisions');
  const sal=(x,p)=>{const b=p.basic!=null?Number(p.basic):Number(x.basic||0),h=p.hra!=null?Number(p.hra):Number(x.hra||0),i=p.incentive!=null?Number(p.incentive):Number(x.incentive||0);const g=b+h+i;const pf=x.pf_applicable===false?0:Math.round(b*(Number(x.pf_rate)||0.12));const esi=x.esi_applicable===false?0:Math.round((b+h)*(Number(x.esi_rate)||0.0075));return {g,pf,esi,n:g-pf-esi}};
  const cur=x=>PENDR[x.emp_id]||{};const isCh=x=>{const p=PENDR[x.emp_id];return p&&(p.basic!=null||p.hra!=null||p.incentive!=null)};
- const shown=()=>{const c=$('#rc').value,g=$('#rg').value,gn=$('#rgn').value.toLowerCase(),q=$('#rs').value.toLowerCase();return RATES.filter(x=>(!c||String(x.contractor_id)===c)&&(!g||x.grp===g)&&(!gn||x.gender.toLowerCase()===gn)&&(!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)))};
+ const XB=[['0 - 1 yrs',0,1],['1 - 2 yrs',1,2],['2 - 3 yrs',2,3],['3 - 5 yrs',3,5],['5 - 10 yrs',5,10],['10+ yrs',10,999]];
+  const expOf=x=>{if(!x.doj)return null;const a=$('#rd').value?new Date($('#rd').value):new Date();return Math.max(0,(a-new Date(x.doj))/31557600000)};
+  const inBand=(x,b)=>{const e=expOf(x);if(e==null)return false;return e>=b[1]&&e<b[2]};
+  const base=()=>{const c=$('#rc').value,g=$('#rg').value,gn=$('#rgn').value.toLowerCase();return RATES.filter(x=>(!c||String(x.contractor_id)===c)&&(!g||x.grp===g)&&(!gn||x.gender.toLowerCase()===gn))};
+  const fillXB=()=>{const sel=$('#rxb').value,b=base();$('#rxb').innerHTML='<option value="">All experience ('+b.length+')</option>'+XB.map((z,i)=>`<option value="${i}">${z[0]} (${b.filter(x=>inBand(x,z)).length})</option>`).join('');$('#rxb').value=sel};
+  const shown=()=>{const c=$('#rc').value,g=$('#rg').value,gn=$('#rgn').value.toLowerCase(),q=$('#rs').value.toLowerCase(),xb=$('#rxb').value;return RATES.filter(x=>(!c||String(x.contractor_id)===c)&&(!g||x.grp===g)&&(!gn||x.gender.toLowerCase()===gn)&&(xb===''||inBand(x,XB[+xb]))&&(!q||x.emp_id.toLowerCase().includes(q)||x.name.toLowerCase().includes(q)))};
  const count=()=>{const n=RATES.filter(isCh).length;$('#rcnt').textContent=SELR.size+' selected';$('#rinfo').textContent=n+' employee(s) with a new rate'};
  const draw=()=>{const rows=shown();const all=rows.length&&rows.every(x=>SELR.has(x.emp_id));
-  $('#rt').innerHTML=`<div class="scroll"><table class="rvt"><tr><th rowspan="1"><input type="checkbox" id="sa" ${all?'checked':''}></th><th>ID</th><th>Name</th><th>Contractor</th><th>Rate</th><th>Basic</th><th>HRA</th><th>Incentive</th><th>Gross salary</th><th>PF</th><th>ESI</th><th>Net salary</th></tr>
+  $('#rt').innerHTML=`<div class="scroll"><table class="rvt"><tr><th rowspan="1"><input type="checkbox" id="sa" ${all?'checked':''}></th><th>ID</th><th>Name</th><th>Contractor</th><th>Exp (yrs)</th><th>Rate</th><th>Basic</th><th>HRA</th><th>Incentive</th><th>Gross salary</th><th>PF</th><th>ESI</th><th>Net salary</th></tr>
   ${rows.map(x=>{const p=cur(x);const f=(k)=>`<input class="n nv ${isCh(x)&&p[k]!=null?'pd':''}" data-k="${k}" type="number" value="${p[k]??''}" placeholder="${money(x[k])}">`;const o1=sal(x,{}),n1=sal(x,p);
-  return `<tr class="rvold" data-e="${x.emp_id}"><td rowspan="2"><input type="checkbox" class="sel" ${SELR.has(x.emp_id)?'checked':''}></td><td rowspan="2">${x.emp_id}</td><td rowspan="2">${esc(x.name)}</td><td rowspan="2">${esc(x.contractor)}</td><td><b>Old rate</b></td><td>${money(x.basic)}</td><td>${money(x.hra)}</td><td>${money(x.incentive)}</td><td class="rg">${money(o1.g)}</td><td>${money(o1.pf)}</td><td>${money(o1.esi)}</td><td class="rg"><b>${money(o1.n)}</b></td></tr><tr class="rvnew" data-e="${x.emp_id}"><td><b>New rate</b></td><td>${f('basic')}</td><td>${f('hra')}</td><td>${f('incentive')}</td><td class="rg c-g">${money(n1.g)}</td><td class="c-pf">${money(n1.pf)}</td><td class="c-esi">${money(n1.esi)}</td><td class="rg c-n"><b>${money(n1.n)}</b></td></tr>`}).join('')}</table></div>`;count()};
- draw();['rc','rg','rgn'].forEach(i=>$('#'+i).onchange=draw);$('#rs').oninput=draw;
+  return `<tr class="rvold" data-e="${x.emp_id}"><td rowspan="2"><input type="checkbox" class="sel" ${SELR.has(x.emp_id)?'checked':''}></td><td rowspan="2">${x.emp_id}</td><td rowspan="2">${esc(x.name)}</td><td rowspan="2">${esc(x.contractor)}</td><td rowspan="2">${expOf(x)==null?'-':expOf(x).toFixed(1)}</td><td><b>Old rate</b></td><td>${money(x.basic)}</td><td>${money(x.hra)}</td><td>${money(x.incentive)}</td><td class="rg">${money(o1.g)}</td><td>${money(o1.pf)}</td><td>${money(o1.esi)}</td><td class="rg"><b>${money(o1.n)}</b></td></tr><tr class="rvnew" data-e="${x.emp_id}"><td><b>New rate</b></td><td>${f('basic')}</td><td>${f('hra')}</td><td>${f('incentive')}</td><td class="rg c-g">${money(n1.g)}</td><td class="c-pf">${money(n1.pf)}</td><td class="c-esi">${money(n1.esi)}</td><td class="rg c-n"><b>${money(n1.n)}</b></td></tr>`}).join('')}</table></div>`;count()};
+ fillXB();draw();['rc','rg','rgn'].forEach(i=>$('#'+i).onchange=()=>{fillXB();draw()});$('#rxb').onchange=draw;$('#rd').addEventListener('change',()=>{fillXB();draw()});$('#rs').oninput=draw;
  autoSuggest($('#rs'),()=>RATES.filter(x=>{const c=$('#rc').value;return !c||String(x.contractor_id)===c}).map(x=>({v:x.emp_id,l:x.emp_id+' \u00b7 '+x.name})),v=>{$('#rs').value=v;draw()});
  $('#rt').oninput=ev=>{const t=ev.target;if(!t.classList.contains('nv'))return;const tr=t.closest('tr[data-e]');const x=rowOf(tr.dataset.e);{const o=PENDR[x.emp_id]||{};o[t.dataset.k]=t.value===''?null:Number(t.value);PENDR[x.emp_id]=o;t.classList.toggle('pd',t.value!=='');count()}const nn=sal(x,PENDR[x.emp_id]||{});tr.querySelector('.c-g').textContent=money(nn.g);tr.querySelector('.c-pf').textContent=money(nn.pf);tr.querySelector('.c-esi').textContent=money(nn.esi);tr.querySelector('.c-n').innerHTML='<b>'+money(nn.n)+'</b>'};
  $('#rt').onchange=ev=>{const t=ev.target;if(t.id==='sa'){shown().forEach(x=>{t.checked?SELR.add(x.emp_id):SELR.delete(x.emp_id);selHook(x.emp_id,t.checked)});draw();return}
