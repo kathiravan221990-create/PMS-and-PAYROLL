@@ -1325,7 +1325,7 @@ function xlAuto(wb){
    const isH=I.hdr||I.tot;if(I.hdr){hcols=[];for(let c=1;c<=C;c++){if(hlre.test(txt(row.getCell(c))))hcols.push(c)}}
    for(let c=1;c<=C;c++){const cell=row.getCell(c);
     if(isH){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAV}};cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{bold:true,color:{argb:(inv||I.wh||(!I.hdr&&firstWhite))?'FFFFFFFF':GLD}});cell.border=BDK;if(I.hdr)cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
-    else{const f=fillOf(cell);cell.border=BDK;if(!(f&&lum(f)<0.38)){cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if(hcols.includes(c)&&txt(cell)!==''){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF59D'}};cell.font=Object.assign({},cell.font,{bold:true})}}}}}
+    else{const f=fillOf(cell);cell.border=BDK;if(!(f&&lum(f)<0.38)){cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if(hcols.includes(c)&&txt(cell)!==''){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFCDEFC9'}};cell.font=Object.assign({},cell.font,{bold:true})}}}}}
   for(let r=1;r<first;r++){const row=ws.getRow(r);for(let c=1;c<=C;c++){const cell=row.getCell(c);if(txt(cell)!==''&&cell.font)cell.font=Object.assign({},cell.font,{color:{argb:'FF000000'}})}}
  })}
 function xlTheme(ws,o){
@@ -1334,7 +1334,7 @@ function xlTheme(ws,o){
  for(let r=o.r0;r<=o.r1;r++){const isH=r===o.hdr||(o.tot||[]).includes(r);
   for(let c=1;c<=o.c1;c++){const cell=ws.getCell(r,c);
    if(isH){cell.fill=HF;cell.font={name:'Arial',bold:true,size:10,color:{argb:'FFFFD700'}};cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
-   else{cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if((o.hl||[]).includes(c)||(o.hlRows||[]).includes(r)){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF59D'}};cell.font=Object.assign({},cell.font,{bold:true})}}
+   else{cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if((o.hl||[]).includes(c)||(o.hlRows||[]).includes(r)){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFCDEFC9'}};cell.font=Object.assign({},cell.font,{bold:true})}}
    cell.border=BDK}}
  (o.plain||[]).forEach(([r,c])=>{const cell=ws.getCell(r,c);cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}})})}
 async function anXlsx(A){
