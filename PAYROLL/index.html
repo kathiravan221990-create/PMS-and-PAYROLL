@@ -1305,6 +1305,28 @@ table.hlx .nm{font-size:19px}
  $('#ax').onclick=async()=>{try{if(!LAST)await show();if(LAST)await (O.v==='r'?crXlsx(LAST):anXlsx(LAST))}catch(e){toast(cleanErr(e.message||String(e)),true)}};
  await show()};
 
+/* One look for every Excel download: dark blue header + Total row with gold letters, black text, borders everywhere */
+function xlAuto(wb){
+ const NAV='FF0B2A5B',GLD='FFFFD700',blk={style:'thin',color:{argb:'FF000000'}},BDK={top:blk,left:blk,bottom:blk,right:blk};
+ const lum=a=>{if(!a||a.length<8)return 1;const r=parseInt(a.slice(2,4),16),g=parseInt(a.slice(4,6),16),b=parseInt(a.slice(6,8),16);return (0.299*r+0.587*g+0.114*b)/255};
+ const fillOf=c=>{const f=c.fill;return f&&f.type==='pattern'&&f.pattern==='solid'&&f.fgColor&&f.fgColor.argb?f.fgColor.argb:null};
+ const txt=c=>{const v=c.value;if(v==null)return '';if(typeof v==='object'){if(v.richText)return v.richText.map(x=>x.text).join('');if(v.result!=null)return String(v.result);if(v.text)return String(v.text);return ''}return String(v)};
+ wb.worksheets.forEach(ws=>{
+  const R=ws.rowCount,C=ws.columnCount;if(!R||!C)return;
+  const info=[];let first=0,last=0;
+  for(let r=1;r<=R;r++){const row=ws.getRow(r);let n=0,dark=0,tot=false,vals=0,sm=0;
+   for(let c=1;c<=C;c++){const cell=row.getCell(c),t=txt(cell);if(t==='')continue;n++;const f=fillOf(cell);if(f&&lum(f)<0.38)dark++;if(c<=4&&/^\s*(grand\s+)?total\b/i.test(t))tot=true;if(typeof cell.value==='number'||(cell.value&&cell.value.formula))vals++;if(cell.value&&typeof cell.value.formula==='string'&&/^\s*=?\s*SUM\(/i.test(cell.value.formula))sm++}
+   const hdr=n>=2&&dark>=Math.max(2,Math.ceil(n*0.5));
+   info[r]={n,hdr,tot:(tot&&n>=2)||(sm>=2&&!hdr)};
+   if(n>0){if(!first&&(hdr))first=r;last=r}}
+  if(!first)return;                            // no table header found: leave this sheet alone
+  for(let r=first;r<=last;r++){const row=ws.getRow(r),I=info[r];if(!I.n&&!I.hdr)continue;
+   const isH=I.hdr||I.tot;
+   for(let c=1;c<=C;c++){const cell=row.getCell(c);
+    if(isH){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAV}};cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{bold:true,color:{argb:GLD}});cell.border=BDK;if(I.hdr)cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
+    else{const f=fillOf(cell);cell.border=BDK;if(!(f&&lum(f)<0.38))cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}})}}}
+  for(let r=1;r<first;r++){const row=ws.getRow(r);for(let c=1;c<=C;c++){const cell=row.getCell(c);if(txt(cell)!==''&&cell.font)cell.font=Object.assign({},cell.font,{color:{argb:'FF000000'}})}}
+ })}
 function xlTheme(ws,o){
  const bk={style:'thin',color:{argb:'FF000000'}},BDK={top:bk,left:bk,bottom:bk,right:bk};
  const HF={type:'pattern',pattern:'solid',fgColor:{argb:'FF0B2A5B'}};
@@ -1701,7 +1723,7 @@ function xiCompareView(C){const f=v=>(Math.round(v*100)/100).toLocaleString('en-
  m.firstElementChild.style.cssText='max-width:1500px;width:97vw;max-height:92vh;overflow:auto';m.querySelector('#xcc').onclick=()=>m.remove();
  m.querySelector('#xcr').onclick=()=>{m.remove();xiCompare(true)};
  m.querySelector('#xcd').onclick=async()=>{const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Differences');ws.addRow(['ID','Name','Days Excel','Days App','Gross Excel','Gross App','Diff','Net Excel','Net App','Reasons']);
-  C.out.forEach(r=>ws.addRow([r.x.id,r.x.name,r.x.days,r.a.payment_days,r.x.gross,r.a.gross,r.a.gross-r.x.gross,r.x.net,r.a.net,r.why.map(w=>w[0]+': '+w[1]).join(' | ')]));ws.getRow(1).font={bold:true};ws.columns.forEach(c=>c.width=16);ws.getColumn(10).width=110;
+  C.out.forEach(r=>ws.addRow([r.x.id,r.x.name,r.x.days,r.a.payment_days,r.x.gross,r.a.gross,r.a.gross-r.x.gross,r.x.net,r.a.net,r.why.map(w=>w[0]+': '+w[1]).join(' | ')]));ws.columns.forEach(c=>c.width=16);ws.getColumn(10).width=110;xlTheme(ws,{r0:1,r1:ws.rowCount,c1:10,hdr:1});
   const b=new Blob([await wb.xlsx.writeBuffer()],{type:'application/octet-stream'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='Excel_vs_App_'+C.key.slice(0,7)+'.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};
  m.querySelectorAll('[data-ux]').forEach(b=>b.onclick=async()=>{const r=C.out[+b.dataset.ux],e=C.mo.emps.find(z=>z.id===r.x.id);const app=await call(P('attendance_get',{p_month:C.key,p_contractor:null}));const pl=xiPlan({...C.mo,emps:[e]},app,true);const rows=pl.fill.concat(pl.diff);
   if(!rows.length){toast('Nothing to change for this employee',true);return}if(!confirm('Overwrite '+rows.length+' day(s) of '+r.x.id+' with the Excel values?'))return;
@@ -2791,7 +2813,7 @@ async function bbBuildWorkbook(M,opts){
     let k=2, base=nm; while(usedNames.has(nm)){ nm=base.slice(0,28)+' '+(k++); }
     usedNames.add(nm); buildInvoice(wb.addWorksheet(nm),G);
   });
-  return wb;
+  xlAuto(wb);return wb;
 }
 
 function xlColLetter(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
@@ -2868,7 +2890,7 @@ async function attExportXlsx(o,filename,title){
   sumKeys.forEach(k=>{ const x=ws.getCell(r,cc++); x.value=Math.round(rows.reduce((a,e)=>a+(+e.sum[k[1]]||0),0)*100)/100; x.font={bold:true,color:{argb:XL_GOLD}}; x.alignment={horizontal:'center'}; });
   ws.views=[{state:'frozen',xSplit:Math.min(3,stat.length),ySplit:two?r0+1:r0}];
   ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:r0+':'+(two?r0+1:r0)};
-  const buf=await wb.xlsx.writeBuffer(); bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename);
+  xlAuto(wb);const buf=await wb.xlsx.writeBuffer(); bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename);
 }
 function bbDisplayName(con){ return String(con).replace(/\bNON\s+MIGRANT\b/i,'Non - Migrant').replace(/\bMIGRANT\b/i,'Migrant'); }
 function bbDown(blob,name){ const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(()=>URL.revokeObjectURL(url),1000); }
@@ -2931,7 +2953,7 @@ function regXlsx(rows,cn,monthLabel,status){
  const tr=r0+rows.length+1;ws.mergeCells(tr,1,tr,4);const tt=ws.getCell(tr,1);tt.value='TOTAL — '+rows.length+' EMPLOYEES';tt.font={bold:true,color:{argb:'FFFFFFFF'}};tt.fill={type:'pattern',pattern:'solid',fgColor:{argb:XL_NAVY}};
  H.forEach((h,i)=>{if(i<4)return;const c=ws.getCell(tr,i+1);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:XL_NAVY}};c.border=B;if(h[2]!==undefined){const L=xlColLetter(i+1);c.value={formula:'SUBTOTAL(9,'+L+(r0+1)+':'+L+(tr-1)+')',result:rows.reduce((a,x)=>a+(Number(x[h[1]])||0),0)};c.numFmt=h[2]===2?'#,##0.00':'#,##0';c.font={bold:true,color:{argb:'FFFFFFFF'}};c.alignment={horizontal:'center'}}});
  ws.autoFilter={from:{row:r0,column:1},to:{row:tr-1,column:n}};ws.views=[{state:'frozen',xSplit:2,ySplit:r0}];ws.pageSetup={printTitlesRow:r0+':'+r0,orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0};
- return wb}
+ xlAuto(wb);return wb}
 function dstr(v){if(!v)return'—';if(v instanceof Date)return String(v.getUTCDate()).padStart(2,'0')+' '+MONFULL[v.getUTCMonth()].slice(0,3)+' '+v.getUTCFullYear();return String(v);}
 let BILL_COMPRESS=false;
 const bbMoney=v=>Math.round(v||0).toLocaleString('en-IN');
@@ -3105,7 +3127,7 @@ async function flBuildXlsx(kind,V){ const wb=new ExcelJS.Workbook(); wb.creator=
   const t=rows.length+HR+1, L=xlColLetter; ws.getCell(t,1).border=B; ws.getCell(t,2).border=B; for(let c=3;c<=11;c++){ const k=['gross','epf','eps','edli','g','h','i','ncp','refund'][c-3]; const cl=ws.getCell(t,c); cl.value=rows.length?{formula:'SUM('+L(c)+(HR+1)+':'+L(c)+(t-1)+')',result:Math.round(rows.reduce((a,r)=>a+r[k],0)*100)/100}:0; cellS(cl,c===10?'center':'right',c===10?'0.##':'0'); cl.font={bold:true,name:'Calibri',size:11}; } ws.views=[{state:'frozen',ySplit:HR}];
  } else { const ws=wb.addWorksheet('CP-ESI-'+mon+'-'+yy), rows=esiRows(V); ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'1:1'}; ESI_HEADS.forEach((t,i)=>head(ws.getCell(1,i+1),t)); ws.getRow(1).height=132; [17,26,18,16,24,20].forEach((w,i)=>ws.getColumn(i+1).width=w); rows.forEach((r,i)=>{ const x=i+2, set=(col,v,h,fmt)=>{ const c=ws.getCell(x,col); c.value=v; cellS(c,h,fmt); }; set(1,r.ip?+r.ip:null,'center','0'); set(2,r.name,'left'); set(3,r.days,'center','0'); set(4,r.wages,'center','0'); set(5,r.reason===''?null:r.reason,'center','@'); set(6,null,'center','@'); }); ws.views=[{state:'frozen',ySplit:1}];
   const rc=wb.addWorksheet('Instructions & Reason Codes'); rc.getColumn(1).width=36; rc.getColumn(2).width=9; rc.getColumn(3).width=90; ['Reason','Code','Note'].forEach((t,i)=>head(rc.getCell(1,i+1),t)); const lw='Please provide last working day (dd/mm/yyyy). IP will not appear from next wage period', bl='Leave last working day as blank'; [['Without Reason',0,bl],['On Leave',1,bl],['Left Service',2,lw],['Retired',3,lw],['Out of Coverage',4,'Please provide last working day (dd/mm/yyyy). IP will not appear from next contribution period. This option is valid only if Wage Period is April/October. In case any other month then IP will continue to appear in the list'],['Expired',5,lw],['Non Implemented area',6,'Please provide last working day (dd/mm/yyyy).'],['Compliance by Immediate Employer',7,bl],['Suspension of work',8,bl],['Strike/Lockout',9,bl],['Retrenchment',10,lw],['No Work',11,bl],['Doesnt Belong To This Employer',12,bl],['Duplicate IP',13,bl]].forEach((r,i)=>r.forEach((v,j)=>{ const c=rc.getCell(i+2,j+1); c.value=v; cellS(c,j===1?'center':'left'); if(j===2) c.alignment={horizontal:'left',vertical:'middle',wrapText:true}; })); }
- return wb; }
+ xlAuto(wb);return wb; }
 function flTxt(V){ return epfRows(V).map(r=>[r.uan,r.name,r.gross,r.epf,r.eps,r.edli,r.g,r.h,r.i,r.ncp,r.refund].join('#~#')).join('\r\n'); }
 
 
@@ -3212,7 +3234,7 @@ async function bbBuildPlainWorkbook(V,sel,only){
     const fwb=await bbBuildWorkbook(V,{inOut:false});
     fwb.worksheets.slice(2).forEach(src=>{ bbCopySheetValues(src,wb.addWorksheet(src.name)); });
   }
-  return wb;
+  xlAuto(wb);return wb;
 }
 function billCmpBlocked(M,sel){ return !!(M&&M.hasInOut&&sel&&sel.att&&(sel.att.has('In')||sel.att.has('Out'))); }
 
@@ -3344,7 +3366,7 @@ async function bbPfEsiWorkbook(M,view){
  const tr=5+R.length;ws.mergeCells(tr,1,tr,6);const tc=ws.getCell(tr,1);tc.value={formula:'"TOTAL — "&SUBTOTAL(103,B5:B'+(tr-1)+')&" EMPLOYEE(S)"',result:'TOTAL — '+R.length+' EMPLOYEE(S)'};
  for(let i=1;i<=N;i++){const c=ws.getCell(tr,i);c.fill=fl(NAVY);c.border=B;c.font={bold:true,size:10,color:{argb:GOLD},name:'Calibri'};if(i>=7){const L=String.fromCharCode(64+i);c.value={formula:'SUBTOTAL(109,'+L+'5:'+L+(tr-1)+')',result:R.reduce((a,r)=>a+r[['basic','gross','pf','esi'][i-7]],0)};c.numFmt='#,##0';c.alignment={horizontal:'right'}}}
  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,tr-1),column:N}};ws.views=[{state:'frozen',ySplit:4}];ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'4:4'};
- return wb}
+ xlAuto(wb);return wb}
 
 
 let PENDING_UP=null;
@@ -3352,7 +3374,7 @@ async function bbPfEsiHandoff(M){
  const R=pfEsiRows(M,'noatt'),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('PF-ESI Check');
  ws.addRow(['#','Employee Name','Gender','Contractor','UAN Number','ESI Number','Earned Basic','Gross Salary','PF Amount','ESI Amount']);
  R.forEach((r,i)=>ws.addRow([i+1,r.name,r.gender,r.con,r.uan||'',r.esiNo||'',r.basic,r.gross,r.pf,r.esi]));
- const buf=new Uint8Array(await wb.xlsx.writeBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
+ xlAuto(wb);const buf=new Uint8Array(await wb.xlsx.writeBuffer());let bin='';for(let i=0;i<buf.length;i+=8192)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+8192));
  return {b64:btoa(bin),n:R.length}}
 const PFESI_URL='https://kathiravan221990-create.github.io/CP-NEXUS/GATEWAY/?open=pf_esi';
 
@@ -3921,7 +3943,7 @@ const stCalc=(r,c)=>{
    ws.mergeCells(q,5,q+1,11);const nt=ws.getCell(q,5);nt.value='Daily-wage employees, active, with attendance in the previous or current month.'+(x0>0?' '+x0+' active employee'+(x0===1?'':'s')+' with no attendance in these 2 months not counted.':'');sty(nt,{fc:'44557A',al:'left',sz:9,wr:true});q+=2;
    rn=Math.max(endL,q-1)+2});
   ws.mergeCells(rn,1,rn,13);const nt=ws.getCell(rn,1);nt.value='OT / hr is calculated, not stored (Migrant: Total per day / '+hrs+'; Non Migrant: Basic / '+hrs+' x '+mult+'; 12 HR Migrant: none). Pavithra Migrant and Vinayak Migrant: Gross / day includes the default 4 hrs OT. A dash means that gender has no default for this contractor.';nt.font={name:'Calibri',size:9,italic:true,color:{argb:'FF5A6B8C'}};nt.alignment={wrapText:true,vertical:'top'};ws.getRow(rn).height=26;
-  const buf=await wb.xlsx.writeBuffer();const u=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const aEl=document.createElement('a');aEl.href=u;aEl.download='Salary_Card.xlsx';document.body.appendChild(aEl);aEl.click();aEl.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+  xlAuto(wb);const buf=await wb.xlsx.writeBuffer();const u=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const aEl=document.createElement('a');aEl.href=u;aEl.download='Salary_Card.xlsx';document.body.appendChild(aEl);aEl.click();aEl.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
  $('#scl').onclick=async()=>{const l=lg.length?lg:await call(P('salary_card_log'));modal(`<h2>Salary Card change log</h2><div class="scroll"><table><tr><th>When</th><th>By</th><th>Contractor</th><th>Group</th><th>Gender</th><th>Item</th><th class="r">Old</th><th class="r">New</th></tr>${(l||[]).map(x=>`<tr><td>${esc(String(x.changed_at||'').slice(0,16).replace('T',' '))}</td><td>${esc(x.by||'')}</td><td>${esc(x.contractor)}</td><td>${esc(x.grp)}</td><td>${esc(x.gender)}</td><td>${esc(x.item)}</td><td class="r">${x.old_value??'-'}</td><td class="r">${x.new_value??'-'}</td></tr>`).join('')||'<tr><td colspan="8">No changes yet</td></tr>'}</table></div><div class="row" style="margin-top:10px"><button class="b l" id="cl">Close</button></div>`).querySelector('#cl').onclick=function(){this.closest('.modal').remove()}}};
 /* rejoin: show the last rate, editable (a changed rate is posted as a revision from the rejoin date) */
 async function rejoinRate(emp,dt){let d;try{d=await call(P('employee_get',{p_emp:emp}))}catch(_){return}const rt=(d.rates||[]).filter(x=>!x.undone)[0];if(!rt)return;const e=d.employee||{};const unit=e.pay_type==='Monthly'?'per month':'per day';
