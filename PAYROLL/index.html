@@ -1316,15 +1316,16 @@ function xlAuto(wb){
   const info=[];let first=0,last=0;
   for(let r=1;r<=R;r++){const row=ws.getRow(r);let n=0,dark=0,tot=false,vals=0,sm=0;
    for(let c=1;c<=C;c++){const cell=row.getCell(c),t=txt(cell);if(t==='')continue;n++;const f=fillOf(cell);if(f&&lum(f)<0.38)dark++;if(c<=4&&/^\s*(grand\s+)?total\b/i.test(t))tot=true;if(typeof cell.value==='number'||(cell.value&&cell.value.formula))vals++;if(cell.value&&typeof cell.value.formula==='string'&&/^\s*=?\s*SUM\(/i.test(cell.value.formula))sm++}
-   const hdr=n>=2&&dark>=Math.max(2,Math.ceil(n*0.5));
-   info[r]={n,hdr,tot:(tot&&n>=2)||(sm>=2&&!hdr)};
+   const hdr=n>=2&&dark>=Math.max(2,Math.ceil(n*0.5));let wh=0;if(hdr){for(let c=1;c<=C;c++){const cl=row.getCell(c);const fc=cl.font&&cl.font.color&&cl.font.color.argb;if(fc&&txt(cl)!==''&&lum(fc)>0.9)wh++}}
+   info[r]={n,hdr,wh:wh>0,tot:(tot&&n>=2)||(sm>=2&&!hdr)};
    if(n>0){if(!first&&(hdr))first=r;last=r}}
   if(!first)return;                            // no table header found: leave this sheet alone
+  const firstWhite=info.some(x=>x&&x.hdr&&x.wh);const inv=/invoice/i.test(ws.name);let hcols=[];const hlre=/^\s*man[\s-]?days?\b|per\s*man[\s-]?day|man[\s-]?day.*(excl|incl)/i;
   for(let r=first;r<=last;r++){const row=ws.getRow(r),I=info[r];if(!I.n&&!I.hdr)continue;
-   const isH=I.hdr||I.tot;
+   const isH=I.hdr||I.tot;if(I.hdr){hcols=[];for(let c=1;c<=C;c++){if(hlre.test(txt(row.getCell(c))))hcols.push(c)}}
    for(let c=1;c<=C;c++){const cell=row.getCell(c);
-    if(isH){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAV}};cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{bold:true,color:{argb:GLD}});cell.border=BDK;if(I.hdr)cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
-    else{const f=fillOf(cell);cell.border=BDK;if(!(f&&lum(f)<0.38))cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}})}}}
+    if(isH){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAV}};cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{bold:true,color:{argb:(inv||I.wh||(!I.hdr&&firstWhite))?'FFFFFFFF':GLD}});cell.border=BDK;if(I.hdr)cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
+    else{const f=fillOf(cell);cell.border=BDK;if(!(f&&lum(f)<0.38)){cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if(hcols.includes(c)&&txt(cell)!==''){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF59D'}};cell.font=Object.assign({},cell.font,{bold:true})}}}}}
   for(let r=1;r<first;r++){const row=ws.getRow(r);for(let c=1;c<=C;c++){const cell=row.getCell(c);if(txt(cell)!==''&&cell.font)cell.font=Object.assign({},cell.font,{color:{argb:'FF000000'}})}}
  })}
 function xlTheme(ws,o){
@@ -1333,7 +1334,7 @@ function xlTheme(ws,o){
  for(let r=o.r0;r<=o.r1;r++){const isH=r===o.hdr||(o.tot||[]).includes(r);
   for(let c=1;c<=o.c1;c++){const cell=ws.getCell(r,c);
    if(isH){cell.fill=HF;cell.font={name:'Arial',bold:true,size:10,color:{argb:'FFFFD700'}};cell.alignment=Object.assign({},cell.alignment||{},{horizontal:'center',vertical:'middle',wrapText:true})}
-   else{cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if((o.hl||[]).includes(c)||(o.hlRows||[]).includes(r)){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFE08A'}};cell.font=Object.assign({},cell.font,{bold:true})}}
+   else{cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}});if((o.hl||[]).includes(c)||(o.hlRows||[]).includes(r)){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF59D'}};cell.font=Object.assign({},cell.font,{bold:true})}}
    cell.border=BDK}}
  (o.plain||[]).forEach(([r,c])=>{const cell=ws.getCell(r,c);cell.font=Object.assign({name:'Arial',size:10},cell.font||{},{color:{argb:'FF000000'}})})}
 async function anXlsx(A){
@@ -1407,7 +1408,7 @@ async function anXlsx(A){
  ws.getCell('C7').value={formula:`INDEX(${NMc},MATCH(B7,${G},0))&" ("&INDEX(${E('D')},MATCH(B7,${G},0))&")"`};ws.getCell('C8').value={formula:`INDEX(${NMc},MATCH(B8,${G},0))&" ("&INDEX(${E('D')},MATCH(B8,${G},0))&")"`};
  [34,18,60].forEach((w,i)=>ws.getColumn(1+i).width=w);
 
- xlTheme(we,{r0:4,r1:TR,c1:38,hdr:4,tot:[TR],hl:[8,36,37]});xlTheme(wc,{r0:4,r1:ctr,c1:16,hdr:4,tot:[ctr],hl:[4,14,15]});xlTheme(ws,{r0:4,r1:4+S.length,c1:3,hdr:4,hlRows:[6,16,17]});xlTheme(wr,{r0:9,r1:9+rows.length,c1:6,hdr:9,plain:[[1,1],[2,1],[4,1],[4,2],[5,1],[5,2],[6,1],[6,2],[7,1],[7,2]]});[4,5,6,7].forEach(r=>[1,2].forEach(c=>{const k={style:'thin',color:{argb:'FF000000'}};wr.getCell(r,c).border={top:k,left:k,bottom:k,right:k}}));
+ xlTheme(we,{r0:4,r1:TR,c1:38,hdr:4,tot:[TR],hl:[8,20,35,36,37]});xlTheme(wc,{r0:4,r1:ctr,c1:16,hdr:4,tot:[ctr],hl:[4,5,14,15,16]});xlTheme(ws,{r0:4,r1:4+S.length,c1:3,hdr:4,hlRows:[6,16,17]});xlTheme(wr,{r0:9,r1:9+rows.length,c1:6,hdr:9,plain:[[1,1],[2,1],[4,1],[4,2],[5,1],[5,2],[6,1],[6,2],[7,1],[7,2]]});[4,5,6,7].forEach(r=>[1,2].forEach(c=>{const k={style:'thin',color:{argb:'FF000000'}};wr.getCell(r,c).border={top:k,left:k,bottom:k,right:k}}));
  [we,wc,ws,wr].forEach(w=>{['A1','A2'].forEach(a=>{w.getCell(a).font=Object.assign({},w.getCell(a).font||{},{color:{argb:'FF000000'}})})});we.getCell(TR+1,3).font=Object.assign({},we.getCell(TR+1,3).font,{color:{argb:'FF000000'}});
  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Cost_Analysis_'+(A.MODEV?A.mo:A.d)+'.xlsx');toast('Excel downloaded')}
 
