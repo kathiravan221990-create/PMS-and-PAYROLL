@@ -3613,7 +3613,7 @@ VIEWS.slip=async()=>{await reportShell('Salary slip');$('#rx').remove();$('#rpv'
  $('#rb').innerHTML='<div class="mut">Loading...</div>';
  const mk=async id=>{if(cache[id])return cache[id];const x=rows.find(z=>z.emp_id===id);const eg=await call(P('employee_get',{p_emp:id}));const sdr=await P('slip_days',{p_month:pickedMonth(),p_emp:id});let adv=[];try{const a=await P('advance_month_get',{p_month:pickedMonth()});adv=(a.data||[]).filter(z=>z.emp_id===id)}catch(_){}
   return cache[id]=slipHtml(x,eg.employee,cn[x.contractor_id]||'',lab(),eg.rates||[],sdr.data,adv)};
- const show=async()=>{const m=pickedMonth(),c=$('#rcn').value;const r=await call(P('register_get',{p_month:m,p_contractor:c?Number(c):null}));rows=r.rows.map(x=>Object.assign({status:r.status},x));cache={};sel=null;
+ let stk=0;const show=async()=>{const my0=++stk,m=pickedMonth(),c=$('#rcn').value;const r=await call(P('register_get',{p_month:m,p_contractor:c?Number(c):null}));if(my0!==stk)return;rows=r.rows.map(x=>Object.assign({status:r.status},x));cache={};sel=null;
   const cl=await call(P('contractors_list'));cn=Object.fromEntries(cl.map(z=>[z.id,z.name]));window._cn=cn;
   const uq=k=>[...new Set(rows.map(x=>x[k]).filter(Boolean))].sort(),op=k=>'<option value="">All</option>'+uq(k).map(v=>`<option>${esc(v)}</option>`).join('');
   $('#rb').innerHTML=`<style>.sls{padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent;margin-bottom:4px}.sls small{display:block;opacity:.7;font-size:11px}.sls:hover{background:#ffffff14}.sls.on{border-color:#d9b341;background:#ffffff1f}#ssg{position:absolute;left:0;top:100%;margin-top:4px;min-width:280px;background:#fff5c9;color:#000;border-radius:10px;box-shadow:0 8px 24px #0008;z-index:30;overflow:hidden;font-weight:700}#ssg div{padding:8px 12px;cursor:pointer}#ssg div:hover,#ssg div.on{background:#f0cf6a}#ssg small{font-weight:600;color:#555;margin-left:6px;font-size:11px}</style>
@@ -3639,7 +3639,8 @@ VIEWS.slip=async()=>{await reportShell('Salary slip');$('#rx').remove();$('#rpv'
   $('#sp1').onclick=async()=>{if(!sel)return toast('No employee selected',true);slipPrint([await mk(sel)])};
   $('#spa').onclick=async()=>{if(!cur.length)return toast('Nothing to print',true);if(cur.length>60&&!confirm('Print '+cur.length+' slips? This may take a minute.'))return;const out=[];for(const x of cur)out.push(await mk(x.emp_id));slipPrint(out)};
   draw()};
- $('#rg').onclick=show;show()};
+ /* the list reloads as soon as the Contractor or Month is changed (it used to need the Show button, so a stale list of another contractor stayed on screen) */
+ $('#rg').onclick=show;$('#rcn').onchange=show;const mpe=$('#mp');if(mpe)mpe.onchange=async()=>{pickedMonth();try{const {data}=await P('month_get',{p_month:CUR_MONTH});if(data){const old=$('#rcn').value;$('#rcn').innerHTML='<option value="">All</option>'+data.by_contractor.map(c=>`<option value="${c.contractor_id}">${esc(c.name)}</option>`).join('');$('#rcn').value=old}}catch(_){}show()};show()};
 function slipPrint(list){const w=window.open('','_blank');if(!w)return toast('Please allow pop-ups to print',true);w.document.write(`<html><head><title>Salary slips</title><style>@page{size:A4;margin:8mm}${SLIPCSS}.topbar{padding-right:76px!important}
 </style></head><body>${list.join('')}</body></html>`);w.document.close();w.focus();setTimeout(()=>w.print(),500)}
 
