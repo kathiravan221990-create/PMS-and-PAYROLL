@@ -3629,7 +3629,7 @@ VIEWS.slip=async()=>{await reportShell('Salary slip');$('#rx').remove();$('#rpv'
   const draw=()=>{cur=flt();if(!cur.some(x=>x.emp_id===sel))sel=cur[0]?cur[0].emp_id:null;$('#sl').innerHTML=cur.map(x=>`<div class="sls" data-e="${esc(x.emp_id)}"><b>${esc(x.emp_id)}</b> ${esc(x.name)}<small>${esc(cn[x.contractor_id]||'')} &middot; Net ${money(x.net)}</small></div>`).join('')||'<div class="mut">No employees</div>';
    document.querySelectorAll('.sls').forEach(e=>e.onclick=()=>{sel=e.dataset.e;paint()});paint()};
   const go1=n=>{const i=cur.findIndex(x=>x.emp_id===sel);const j=i+n;if(j>=0&&j<cur.length){sel=cur[j].emp_id;paint()}};
-  const sug=()=>{const q=$('#sq').value.trim().toLowerCase(),b=$('#ssg');if(!q){b.hidden=true;return}const L=rows.filter(x=>x.emp_id.toLowerCase().includes(q)||String(x.name||'').toLowerCase().includes(q)).slice(0,8);
+  const sug=()=>{const q=$('#sq').value.trim().toLowerCase(),b=$('#ssg');if(!q){b.hidden=true;return}const pf=x=>(x.emp_id.toLowerCase().startsWith(q)||String(x.name||'').toLowerCase().startsWith(q))?0:1;const L=rows.filter(x=>x.emp_id.toLowerCase().includes(q)||String(x.name||'').toLowerCase().includes(q)).sort((x,y)=>pf(x)-pf(y)).slice(0,15);
    b.innerHTML=L.map(x=>`<div data-e="${esc(x.emp_id)}">${esc(x.emp_id)} ${esc(x.name)}<small>${esc(cn[x.contractor_id]||'')}</small></div>`).join('');b.hidden=!L.length;
    b.querySelectorAll('div').forEach(d=>d.onmousedown=ev=>{ev.preventDefault();sel=d.dataset.e;b.hidden=true;draw()})};
   ['sfg','sfp','sfd'].forEach(i=>$('#'+i).onchange=draw);$('#sq').oninput=()=>{sug();draw()};$('#sq').onblur=()=>{$('#ssg').hidden=true};$('#sq').onfocus=sug;
