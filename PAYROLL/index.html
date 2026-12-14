@@ -1056,6 +1056,20 @@ VIEWS.dashboard=async()=>{
   const rows=Object.entries(by).map(([id,R])=>Object.assign(R,{id})).sort((a,b)=>a.name.localeCompare(b.name));
   if(!any){$('#dbody').innerHTML='<div class="card"><span class="mut">No employees on the roster for this day. Open the month on the Months page first.</span></div>';return}
   let PF=0,ES=0,SV=0;rows.forEach(r=>{const t=terms[r.id]||{};{const ex=XEc[r.id]||{w:0,b:0,e:0};r.pay+=ex.w;r.gx+=ex.w;r.ebp+=ex.b;r.gxe+=ex.e;T.pay+=ex.w;T.gx+=ex.w;T.ebp+=ex.b;T.gxe+=ex.e}r.pf=Math.round(r.ebp*(Number(t.epf_rate)||0));r.es=Math.round(r.gxe*(Number(t.esic_rate)||0));r.gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);r.sv=Math.round(t.service_mode==='percent_gross'?r.gx*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?(r.mp+r.fp)*(Number(t.service_rate)||0):0);PF+=r.pf;ES+=r.es;SV+=r.sv});
+  let OPV=false,OPT=0,SRC='estimate - month not calculated yet';
+  try{await calibrate(X,mo,U,XFp);const iv=ECAL.inv[mo];
+   if(iv){
+    if(MODEV){
+     const rg=await call(P('register_get',{p_month:m,p_contractor:null}));const gm={};((rg&&rg.rows)||[]).forEach(z=>{const k=z.contractor_id+'|'+((z.gender||'').toLowerCase().startsWith('f')?'f':'m');gm[k]=(gm[k]||0)+Number(z.gross||0)});
+     rows.forEach(r=>{const i=iv.find(z=>String(z.contractor_id)===String(r.id));if(!i)return;
+      r.pay=Number(i.wage_total);r.ot=Number(i.ot_pay||0);r.op=Number(i.other_pay||0);r.pf=Number(i.employer_epf);r.es=Number(i.employer_esic);r.sv=Number(i.service_charge);r.vn=Number(i.van_total)/VANR;r.gr=Number(i.gst_rate);r.gi=Number(i.gst);r.wm=gm[r.id+'|m']||0;r.wf=gm[r.id+'|f']||0});
+     OPV=true;SRC='payroll invoice'}
+    else{
+     rows.forEach(r=>{const f=(CALF[mo]||{})[r.id];if(!f)return;const u=v=>v==null?1:v;const w=(r.pay-r.ot)*u(f.w),o=r.ot*u(f.o),old=r.pay||1;r.pay=w+o;r.ot=o;r.pf=Math.round(r.pf*u(f.pf));r.es=Math.round(r.es*u(f.es));r.sv=Math.round(r.sv*u(f.sv));r.vn*=u(f.van);r.wm*=r.pay/old;r.wf*=r.pay/old});
+     SRC='payroll invoice, shared per day'}
+    T.pay=rows.reduce((a,r)=>a+r.pay,0);T.ot=rows.reduce((a,r)=>a+r.ot,0);T.vn=rows.reduce((a,r)=>a+r.vn,0);T.wm=rows.reduce((a,r)=>a+r.wm,0);T.wf=rows.reduce((a,r)=>a+r.wf,0);
+    PF=rows.reduce((a,r)=>a+r.pf,0);ES=rows.reduce((a,r)=>a+r.es,0);SV=rows.reduce((a,r)=>a+r.sv,0);OPT=rows.reduce((a,r)=>a+(r.op||0),0)}
+  }catch(e){SRC='estimate - invoice could not be read'}
   const P1=T.mp+T.fp,A1=T.ma+T.fa,MK='dm|'+KEY;const XF=window._dx||(window._dx=Object.assign({xo:1,xn:1,xw:1,xc:1,x12:1},LS('xf')||{}));const XS=r=>U?(XF.xo?r.xo:0)+(XF.xn?r.xn:0)+(XF.xw?r.xw:0)+(XF.xc?r.xc:0)+(XF.x12?r.x12:0):r.xo+r.x12;const MD=r=>r.pd+r.om/hpd+XS(r),q1=n=>(Math.round(n*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1});
   const DR=MODEV?{on:days.map(x=>calcDay(X,CACHE.ex[x],CACHE.xe[x],x,sel.value,U,XF,true,true)),off:days.map(x=>calcDay(X,CACHE.ex[x],CACHE.xe[x],x,sel.value,U,XF,true,false))}:null;
   $('#dbody').innerHTML=`<div class="mst" style="max-width:none;grid-template-columns:repeat(${U?8:6},minmax(130px,1fr))">
@@ -1064,9 +1078,9 @@ VIEWS.dashboard=async()=>{
   <div class="card dk"><div class="scroll"><table><thead><tr><th>Contractor</th><th>Male present</th><th>Female present</th><th>Present</th><th>OT hours</th><th>Mandays</th><th>Male absent</th><th>Female absent</th><th>Absent</th>${U?'<th>Off / holiday</th><th>Not entered</th><th>Male pay</th><th>Female pay</th>':''}<th>Pay today</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td style="text-align:left">${esc(r.name)}</td><td>${r.mp}</td><td>${r.fp}</td><td><b>${q1(r.pd)}</b></td><td>${q1(r.oh)}</td><td><b>${q1(MD(r))}</b></td><td class="red">${r.ma}</td><td class="red">${r.fa}</td><td class="red"><b>${r.ma+r.fa}</b></td>${U?`<td>${r.off}</td><td>${r.ne}</td><td style="text-align:right">${fmt(r.wm)}</td><td style="text-align:right">${fmt(r.wf)}</td>`:''}<td style="text-align:right">${fmt(r.pay)}</td></tr>`).join('')}
   <tr class="tot" style="font-weight:700"><td style="text-align:left">Total</td><td>${T.mp}</td><td>${T.fp}</td><td>${q1(T.pd)}</td><td>${q1(T.oh)}</td><td>${q1(MD(T))}</td><td class="red">${T.ma}</td><td class="red">${T.fa}</td><td class="red">${A1}</td>${U?`<td>${T.off}</td><td>${T.ne}</td><td style="text-align:right">${fmt(T.wm)}</td><td style="text-align:right">${fmt(T.wf)}</td>`:''}<td style="text-align:right">${fmt(T.pay)}</td></tr></tbody></table></div></div>
-  ${U?`<div class="sect">Day expenses by contractor</div><div class="card dk"><div class="scroll"><table><thead><tr><th>Contractor</th><th>Present</th><th>Wages</th><th>Overtime</th><th>Employer PF</th><th>Employer ESI</th><th>Service charge</th><th>Van</th><th>Total</th><th>Cost per man-day</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="text-align:left">${esc(r.name)}</td><td>${q1(r.pd)}</td><td>${fmt(r.pay-r.ot)}</td><td>${fmt(r.ot)}</td><td>${fmt(r.pf)}</td><td>${fmt(r.es)}</td><td>${fmt(r.sv)}</td><td>${fmt(r.vn*VANR)}</td><td><b>${fmt(r.pay+r.pf+r.es+r.sv+r.vn*VANR)}</b></td><td><b>${MD(r)?fmt((r.pay+r.pf+r.es+r.sv+r.vn*VANR)/MD(r)):'-'}</b></td></tr>`).join('')}<tr class="tot" style="font-weight:700"><td style="text-align:left">Total</td><td>${q1(T.pd)}</td><td>${fmt(T.pay-T.ot)}</td><td>${fmt(T.ot)}</td><td>${fmt(PF)}</td><td>${fmt(ES)}</td><td>${fmt(SV)}</td><td>${fmt(T.vn*VANR)}</td><td>${fmt(T.pay+PF+ES+SV+T.vn*VANR)}</td><td>${MD(T)?fmt((T.pay+PF+ES+SV+T.vn*VANR)/MD(T)):'-'}</td></tr></tbody></table></div></div>`:''}
+  ${U?`<div class="sect">Day expenses by contractor</div><div class="card dk"><div class="scroll"><table><thead><tr><th>Contractor</th><th>Present</th><th>Wages</th><th>Overtime</th>${OPV?'<th>Other pay</th>':''}<th>Employer PF</th><th>Employer ESI</th><th>Service charge</th><th>Van</th><th>Total</th><th>Cost per man-day</th></tr></thead><tbody>${rows.map(r=>`<tr><td style="text-align:left">${esc(r.name)}</td><td>${q1(r.pd)}</td><td>${fmt(r.pay-r.ot-(r.op||0))}</td><td>${fmt(r.ot)}</td>${OPV?`<td>${fmt(r.op||0)}</td>`:''}<td>${fmt(r.pf)}</td><td>${fmt(r.es)}</td><td>${fmt(r.sv)}</td><td>${fmt(r.vn*VANR)}</td><td><b>${fmt(r.pay+r.pf+r.es+r.sv+r.vn*VANR)}</b></td><td><b>${MD(r)?fmt((r.pay+r.pf+r.es+r.sv+r.vn*VANR)/MD(r)):'-'}</b></td></tr>`).join('')}<tr class="tot" style="font-weight:700"><td style="text-align:left">Total</td><td>${q1(T.pd)}</td><td>${fmt(T.pay-T.ot-OPT)}</td><td>${fmt(T.ot)}</td>${OPV?`<td>${fmt(OPT)}</td>`:''}<td>${fmt(PF)}</td><td>${fmt(ES)}</td><td>${fmt(SV)}</td><td>${fmt(T.vn*VANR)}</td><td>${fmt(T.pay+PF+ES+SV+T.vn*VANR)}</td><td>${MD(T)?fmt((T.pay+PF+ES+SV+T.vn*VANR)/MD(T)):'-'}</td></tr></tbody></table></div></div>`:''}
   <div class="d3"><div class="dbx"><h3>Costs (automatic)</h3>
-   ${U?`<div class="dl"><span>Wages (basic + HRA + incentive)</span><b>${fmt(T.pay-T.ot)}</b></div><div class="dl"><span>Overtime</span><b>${fmt(T.ot)}</b></div>`:`<div class="dl"><span>Pay (wages + OT)</span><b>${fmt(T.pay)}</b></div>`}<div class="dl"><span>Employer PF <span class="hint">PF-eligible employees only</span></span><b>${fmt(PF)}</b></div><div class="dl"><span>Employer ESI <span class="hint">ESI-eligible employees only</span></span><b>${fmt(ES)}</b></div>
+   ${U?`<div class="dl"><span>Wages (basic + HRA + incentive)</span><b>${fmt(T.pay-T.ot-OPT)}</b></div><div class="dl"><span>Overtime</span><b>${fmt(T.ot)}</b></div>${OPV?`<div class="dl"><span>Other pay <span class="hint">from the Other Pay page</span></span><b>${fmt(OPT)}</b></div>`:''}`:`<div class="dl"><span>Pay (wages + OT${OPV?' + other pay':''})</span><b>${fmt(T.pay)}</b></div>${OPV?`<div class="dl"><span>of which Other pay</span><b>${fmt(OPT)}</b></div>`:''}`}<div class="dl"><span>Employer PF <span class="hint">PF-eligible employees only</span></span><b>${fmt(PF)}</b></div><div class="dl"><span>Employer ESI <span class="hint">ESI-eligible employees only</span></span><b>${fmt(ES)}</b></div>
    <details class="dsv"><summary class="dl"><span><label class="ck" style="display:inline-flex" onclick="event.stopPropagation()"><input type="checkbox" id="msv"> Contractor service charge</label> <span class="hint">all contractors · click to expand</span></span><b>${fmt(SV)}</b></summary>${rows.map(r=>`<div class="dl sub"><span>${esc(r.name)}</span><b>${fmt(r.sv)}</b></div>`).join('')}</details><h3 style="margin-top:14px">Mandays calculation</h3>
    <div class="dl"><span>Present today</span><b>${P1}</b></div>
    <div class="dl"><span>OT hours today</span><b>${q1(T.oh)} hrs</b></div>
@@ -1081,7 +1095,7 @@ VIEWS.dashboard=async()=>{
    <div class="dl hi"><span>Total van expense</span><b id="tvan">-</b></div>
          <div class="dl"><span>Other cost (₹)</span><input class="n" type="number" min="0" id="mo"></div>
    <div class="dl"><span>Cans produced <span class="hint" id="mth">reading PMS production…</span></span><input class="n" type="number" min="0" id="mt"></div></div>
-   <div class="dbx"><h3>Result</h3>
+   <div class="dbx"><h3>Result <span class="hint" style="font-weight:400;text-transform:none;letter-spacing:0">· ${SRC}</span></h3>
    <div class="rt"><div><small>Total spend · excl. GST</small><b id="tspend">-</b></div><div><small>GST <span class="hint">on wages, OT, PF, ESI, service, van</span></small><b id="tgst">-</b></div><div><small>Total spend · incl. GST</small><b id="tincl">-</b></div><div><small>Cost per man-day · excl. GST <span class="hint" id="tmdh"></span></small><b id="thead">-</b></div><div><small>Cost per man-day · incl. GST</small><b id="theadg">-</b></div><div><small>Cost per can</small><b id="ttin">-</b></div></div>
    <h3 style="margin-top:14px" id="hlh"></h3><div class="card dk" style="padding:4px;margin:0 0 4px"><div class="scroll"><table class="hlx"><thead id="hlt"></thead><tbody id="hlb"></tbody></table></div></div><div class="mut" id="hln" style="font-size:11px"></div>
    <h3 style="margin-top:12px">Needs attention</h3>
@@ -1089,7 +1103,7 @@ VIEWS.dashboard=async()=>{
   if(MODEV){const db=$('#dbody');db.innerHTML=db.innerHTML.replace(/Present today/g,'Present (person-days)').replace(/Absent today/g,'Absent (person-days)').replace(/Today's mandays/g,'Month mandays').replace(/Today's pay/g,'Month pay').replace(/Total spend today/g,'Total spend (month)').replace(/Pay today/g,'Pay (month)').replace(/OT hours today/g,'OT hours (month)').replace(/>Present today</g,'>Present<').replace(/Day expenses by contractor/g,'Month expenses by contractor').replace(/for the day/g,'for the month').replace(/Total company spend/g,'Total company spend (month)')}
   const M=Object.assign({vd:'',vm:'',tea:'',oth:'',othl:'',tins:''},LS(MK)||{});
   const ids={mvd:'vd',mvm:'vm',mo:'oth',mt:'tins'};Object.entries(ids).forEach(([i,k])=>$('#'+i).value=M[k]);
-  const calc=()=>{const g=i=>Number($('#'+i).value)||0;const van=T.vn*VANR+g('mvd')+g('mvm')*P1;const svOn=!!($('#msv')&&$('#msv').checked);const spend=T.pay+PF+ES+van+g('mo')+(svOn?SV:0);const gst=rows.reduce((a,r)=>a+(r.gr||0)*(r.pay+r.pf+r.es+(svOn?r.sv:0)+r.vn*VANR),0);const incl=spend+gst;const md=MD(T);const tins=g('mt');
+  const calc=()=>{const g=i=>Number($('#'+i).value)||0;const van=T.vn*VANR+g('mvd')+g('mvm')*P1;const svOn=!!($('#msv')&&$('#msv').checked);const spend=T.pay+PF+ES+van+g('mo')+(svOn?SV:0);const gst=rows.reduce((a,r)=>a+(OPV&&SRC==='payroll invoice'&&r.gi!=null&&!isNaN(r.gi)&&svOn&&Math.abs(g('mvd'))+Math.abs(g('mvm'))+Math.abs(g('mo'))===0?r.gi:(r.gr||0)*(r.pay+r.pf+r.es+(svOn?r.sv:0)+r.vn*VANR)),0);const incl=spend+gst;const md=MD(T);const tins=g('mt');
    if($('#kspend'))$('#kspend').textContent=fmt(spend);$('#mvt').textContent=fmt(g('mvm')*P1);$('#mvb').innerHTML=rows.map(r=>`<div class="dl" style="padding-left:26px"><span>${esc(r.name)} <span style="color:#9fb3dc;font-size:11px">${r.mp+r.fp} present</span></span><b>${fmt(g('mvm')*(r.mp+r.fp))}</b></div>`).join('');$('#tvan').textContent=fmt(van);$('#tspend').textContent=fmt(spend);$('#tgst').textContent=fmt(gst);$('#tincl').textContent=fmt(incl);$('#thead').textContent=md?fmt(spend/md):'-';$('#theadg').textContent=md?fmt(incl/md):'-';$('#tmdh').textContent=md?'÷ '+q1(md)+' man-days':'';$('#ttin').textContent=tins?'₹ '+(spend/tins).toFixed(3):'no cans produced';hl(svOn)};
   const hl=svOn=>{const MN3=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DN3=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];const R=(a,b,c,d2)=>`<td style="text-align:right">${a}</td>`;
    if(MODEV){const dv=DR[svOn?'on':'off'].filter(r=>r.h>0&&r.md>0);const dl=r=>r.date.slice(8)+' '+MN3[+r.date.slice(5,7)-1]+' '+r.date.slice(0,4)+' ('+DN3[new Date(r.date+'T00:00:00Z').getUTCDay()]+')';
@@ -1150,6 +1164,7 @@ table.hlx .nm{font-size:19px}
   await Promise.all(ms.map(async m=>{if(!MC[m])MC[m]={x:await call(P('export_data',{p_month:m+'-01',p_contractor:null})),ex:{},xe:{}}}));
   const sel=$('#ac');const cur=sel.value;if(sel.options.length<=1){const cs=MC[ms[0]].x.contractors||[];sel.innerHTML='<option value="">All contractors</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');sel.value=cur}
   await Promise.all(days.map(async d=>{const M=MC[d.slice(0,7)];if(!M.ex[d]){try{M.ex[d]=(await call(P('mandays_ultra_day',{p_date:d})))||[]}catch(_){M.ex[d]=[]}try{M.xe[d]=(await call(P('mandays_ultra_day_emp',{p_date:d})))||[]}catch(_){M.xe[d]=[]}}}));
+  await Promise.all(ms.map(m=>calibrate(MC[m].x,m,U,XF)));
   const rows=days.map(d=>{const M=MC[d.slice(0,7)];return calcDay(M.x,M.ex[d],M.xe[d],d,sel.value,U,XF,true,LS('dm|'+d+'|sv')!==false)});
   return {a,b,rows,U}}
  const KEYS=['h','md','wage','ot','pf','es','sv','van','man','spend','gst','incl','oh'];
@@ -1210,6 +1225,7 @@ table.hlx .nm{font-size:19px}
   const emps=Object.values(E);
   emps.forEach(r=>{r.k12=(U&&!XF.x12)?0:r.x12;r.wage=r.bas+r.hra+r.inc+r.sun+r.xw;r.ota=r.aA;r.otp=r.pA+r.hp;r.gross=r.wage+r.ota+r.otp;r.epf=r.pfOK?Math.round(r.bas*pfE):0;r.ees=r.esOK?Math.round(r.gross*esE):0;r.net=r.gross-r.epf-r.ees;r.xd=r.xd||0;r.md=r.k+r.k12+r.om/hpd+r.xd;const kk=r.md||1;r.gd=r.gross/kk;r.wd=r.wage/kk;r.nd=r.net/kk});
   const XS=r=>U?(XF.xo?r.xo:0)+(XF.xn?r.xn:0)+(XF.xw?r.xw:0)+(XF.xc?r.xc:0)+(XF.x12?r.x12:0):r.xo+r.x12;
+  const cm=(MODEV?mo:d).slice(0,7);await calibrate(X,cm,U,XF);
   const rows=Object.entries(C).map(([id,z])=>{const t=terms[id]||{};const es=emps.filter(r=>String(r.cid)===String(id));
    const o=Object.assign({},z,{id,name:(es[0]&&es[0].con)||((cs.find(c=>String(c.id)===String(id))||{}).name)||id,L:es});
    const s=k=>es.reduce((a,r)=>a+r[k],0);o.h=es.reduce((a,r)=>a+r.k,0);o.hs=es.reduce((a,r)=>a+r.pr,0);o.exw=s('xw');o.wage=s('wage');o.ota=s('ota');o.otp=s('otp');o.gross=o.wage+o.ota+o.otp;o.vn=s('van');o.van=o.vn*VANR;
@@ -1218,6 +1234,7 @@ table.hlx .nm{font-size:19px}
    o.sv=!svOn?0:Math.round(t.service_mode==='percent_gross'?o.gross*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?o.hs*(Number(t.service_rate)||0):0);
    o.gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);
    o.md=o.h+o.om/hpd+XS(o);o.exm=XS(o);o.spend=o.gross+o.pf+o.es+o.sv+o.van;o.gst=o.gr*o.spend;o.incl=o.spend+o.gst;o.gv=o.gross+o.van;o.q={pf:Number(t.epf_rate)||0,es:Number(t.esic_rate)||0,sm:t.service_mode,sr:Number(t.service_rate)||0,vr:VANR,on:svOn};return o}).filter(o=>o.L.length).sort((a,b)=>a.name.localeCompare(b.name));
+  {const f0=CALF[cm]||{};rows.forEach(o=>{const f=f0[o.id];if(!f)return;const u=v=>v==null?1:v;o.wage*=u(f.w);o.ota*=u(f.o);o.otp*=u(f.o);o.gross=o.wage+o.ota+o.otp;o.pf=Math.round(o.pf*u(f.pf));o.es=Math.round(o.es*u(f.es));o.sv=Math.round(o.sv*u(f.sv));o.van*=u(f.van);o.spend=o.gross+o.pf+o.es+o.sv+o.van;o.gst=o.gr*o.spend;o.incl=o.spend+o.gst;o.gv=o.gross+o.van});if(MODEV&&ECAL.inv[cm])rows.forEach(o=>{const i=ECAL.inv[cm].find(x=>String(x.contractor_id)===String(o.id));if(!i)return;const ot=Number(i.ot_pay||0),old=o.ota+o.otp;o.wage=Number(i.wage_total)-ot;o.ota=old>0?ot*o.ota/old:ot;o.otp=old>0?ot*o.otp/old:0;o.gross=o.wage+o.ota+o.otp;o.pf=Number(i.employer_epf);o.es=Number(i.employer_esic);o.sv=Number(i.service_charge);o.van=Number(i.van_total);o.spend=o.gross+o.pf+o.es+o.sv+o.van;o.gst=Number(i.gst);o.incl=o.spend+o.gst;o.gv=o.gross+o.van})}
   const tot=rows.reduce((a,r)=>{['h','oh','md','exm','wage','ota','otp','gross','van','vn','pf','es','sv','spend','gst','incl','gv'].forEach(k=>a[k]=(a[k]||0)+r[k]);return a},{});
   const MN=Object.assign({vd:'',vm:'',oth:''},LS(MK)||{});
   const manV=(Number(MN.vd)||0)+(Number(MN.vm)||0)*tot.h,manO=Number(MN.oth)||0;
@@ -1414,6 +1431,20 @@ async function anXlsx(A){
  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Cost_Analysis_'+(A.MODEV?A.mo:A.d)+'.xlsx');toast('Excel downloaded')}
 
 function fh(n){return (Math.round(n*10)/10).toLocaleString('en-IN',{maximumFractionDigits:1})}
+window.CALF=window.CALF||{};window.ECAL=window.ECAL||{inv:{},ex:{},xe:{}};
+/* Payroll invoice = the one correct source. calibrate() builds per-contractor factors so that the day-by-day estimate of a calculated month adds up to the payroll invoice. */
+async function calibrate(X,m,U,XF){
+ try{
+  if(!(m in ECAL.inv)){const iv=await call(P('invoice_get',{p_month:m+'-01',p_contractor:null}));ECAL.inv[m]=(iv||[]).some(i=>Number(i.grand_total)>0)?iv:null}
+  const iv=ECAL.inv[m];if(!iv){CALF[m]=null;return null}
+  const dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();const days=[];for(let i=1;i<=dim;i++)days.push(m+'-'+String(i).padStart(2,'0'));
+  await Promise.all(days.map(async d=>{if(!ECAL.ex[d]){try{ECAL.ex[d]=(await call(P('mandays_ultra_day',{p_date:d})))||[]}catch(_){ECAL.ex[d]=[]}}if(!ECAL.xe[d]){try{ECAL.xe[d]=(await call(P('mandays_ultra_day_emp',{p_date:d})))||[]}catch(_){ECAL.xe[d]=[]}}}));
+  const S={};calcDay.raw=true;
+  try{days.forEach(d=>{const o=calcDay(X,ECAL.ex[d],ECAL.xe[d],d,'',U,XF,true,true);Object.entries(o.by||{}).forEach(([id,v])=>{const q=S[id]||(S[id]={w:0,o:0,pf:0,es:0,sv:0,van:0});q.w+=v.wage;q.o+=v.ot;q.pf+=v.pf;q.es+=v.es;q.sv+=v.sv;q.van+=v.van})})}finally{calcDay.raw=false}
+  const F={};iv.forEach(i=>{const q=S[i.contractor_id]||{w:0,o:0,pf:0,es:0,sv:0,van:0};const r=(a,b)=>b>0?a/b:null;
+   F[i.contractor_id]={w:r(Number(i.wage_total)-Number(i.ot_pay||0),q.w),o:r(Number(i.ot_pay||0),q.o),pf:r(Number(i.employer_epf),q.pf),es:r(Number(i.employer_esic),q.es),sv:r(Number(i.service_charge),q.sv),van:r(Number(i.van_total),q.van)}});
+  CALF[m]=F;return F}
+ catch(e){CALF[m]=null;return null}}
 function calcDay(X,ex,xe,dY,sel,U,XF,fixed,svOn){
  const dim=new Date(Number(dY.slice(0,4)),Number(dY.slice(5,7)),0).getDate();const rl=X.rules||{},hpd=Number(rl.day_hours)||8,div=Number(rl.monthly_ot_fixed_days)||26,otm=Number(rl.ot_multiplier_non_migrant)||1.5,hx=Number(rl.holiday_premium_basic_x)||2;
  const terms=Object.fromEntries((X.terms||[]).map(t=>[t.contractor_id,t]));const XEc=exEmp(X,(xe||[]).filter(z=>!sel||String(z.contractor_id)===String(sel)),U,XF,fixed,hpd,div,otm).C;const VANR=100;
@@ -1427,13 +1458,16 @@ function calcDay(X,ex,xe,dY,sel,U,XF,fixed,svOn){
    R.oh+=ot;R.om+=omOK?ot:0;R.pay+=tw;R.ot+=otp;if(e.pf_applicable!==false)R.ebp+=bb;if(e.esi_applicable!==false)R.gxe+=tw}
   else if(code==='NH/PH'&&ot>0){R.oh+=ot;R.om+=omOK?ot:0;const hp=dayB/hpd*hx*ot;R.pay+=hp;R.ot+=hp;if(e.esi_applicable!==false)R.gxe+=hp}});
  (ex||[]).forEach(z=>{if(sel&&String(z.contractor_id)!==String(sel))return;const R=by[z.contractor_id];if(!R)return;R.xo+=+z.paid_off;R.xn+=+z.nh_paid;R.xw+=+z.nh_worked;R.xc+=+z.comp});
- const o={date:dY,sun:isSun,h:0,md:0,wage:0,ot:0,pf:0,es:0,sv:0,van:0,gst:0,oh:0};
+ const o={date:dY,sun:isSun,h:0,md:0,wage:0,ot:0,pf:0,es:0,sv:0,van:0,gst:0,oh:0,by:{}};
  Object.entries(by).forEach(([id,r])=>{const t=terms[id]||{};const xs=U?(XF.xo?r.xo:0)+(XF.xn?r.xn:0)+(XF.xw?r.xw:0)+(XF.xc?r.xc:0)+(XF.x12?r.x12:0):r.xo+r.x12;
   const e2=XEc[id]||{w:0,b:0,e:0};r.pay+=e2.w;r.ebp+=e2.b;r.gxe+=e2.e;
   const pf=Math.round(r.ebp*(Number(t.epf_rate)||0)),es=Math.round(r.gxe*(Number(t.esic_rate)||0));
   const sv=!svOn?0:Math.round(t.service_mode==='percent_gross'?r.pay*(Number(t.service_rate)||0):t.service_mode==='per_man_day'?r.hs*(Number(t.service_rate)||0):0);
   const gr=t.gst_rate!=null&&t.gst_rate!==''?Number(t.gst_rate):(Number(rl.gst_rate_default)||0.18);const van=r.vn*VANR;
-  o.h+=r.h;o.oh+=r.oh;o.md+=r.h+r.om/hpd+xs;o.wage+=r.pay-r.ot;o.ot+=r.ot;o.pf+=pf;o.es+=es;o.sv+=sv;o.van+=van;o.gst+=gr*(r.pay+pf+es+sv+van)});
+  let wg=r.pay-r.ot,ow=r.ot,pf2=pf,es2=es,sv2=sv,van2=van;o.by[id]={wage:wg,ot:ow,pf:pf,es:es,sv:sv,van:van};
+  const cf=(!calcDay.raw&&window.CALF&&CALF[dY.slice(0,7)])?CALF[dY.slice(0,7)][id]:null;
+  if(cf){const u=v=>v==null?1:v;wg*=u(cf.w);ow*=u(cf.o);pf2*=u(cf.pf);es2*=u(cf.es);sv2*=u(cf.sv);van2*=u(cf.van)}
+  o.h+=r.h;o.oh+=r.oh;o.md+=r.h+r.om/hpd+xs;o.wage+=wg;o.ot+=ow;o.pf+=pf2;o.es+=es2;o.sv+=sv2;o.van+=van2;o.gst+=gr*(wg+ow+pf2+es2+sv2+van2)});
  const mk=(function(){try{return JSON.parse(localStorage.getItem('cpdash')||'{}')['dm|'+dY]||{}}catch(_){return {}}})();
  o.man=(Number(mk.vd)||0)+(Number(mk.vm)||0)*o.h+(Number(mk.oth)||0);
  o.spend=o.wage+o.ot+o.pf+o.es+o.sv+o.van+o.man;o.incl=o.spend+o.gst;return o}
@@ -1491,6 +1525,7 @@ VIEWS.costreport=async()=>{
   await Promise.all(ms.map(async m=>{if(!MC[m])MC[m]={x:await call(P('export_data',{p_month:m+'-01',p_contractor:null})),ex:{},xe:{}}}));
   const sel=$('#cc');const cur=sel.value;if(sel.options.length<=1){const cs=MC[ms[0]].x.contractors||[];sel.innerHTML='<option value="">All contractors</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');sel.value=cur}
   await Promise.all(days.map(async d=>{const M=MC[d.slice(0,7)];if(!M.ex[d]){try{M.ex[d]=(await call(P('mandays_ultra_day',{p_date:d})))||[]}catch(_){M.ex[d]=[]}try{M.xe[d]=(await call(P('mandays_ultra_day_emp',{p_date:d})))||[]}catch(_){M.xe[d]=[]}}}));
+  await Promise.all(ms.map(m=>calibrate(MC[m].x,m,U,XF)));
   const rows=days.map(d=>{const M=MC[d.slice(0,7)];return calcDay(M.x,M.ex[d],M.xe[d],d,sel.value,U,XF,O.f!==0,LS('dm|'+d+'|sv')!==false)});
   return {a,b,rows,U}}
  const KEYS=['h','md','wage','ot','pf','es','sv','van','man','spend','gst','incl','oh'];
