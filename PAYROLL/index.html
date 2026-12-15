@@ -1668,7 +1668,7 @@ function xiPickMonths(sc){return new Promise(res=>{
  m.querySelectorAll('.xpm').forEach(d=>d.onclick=e=>{if(e.target.tagName!=='INPUT'){const c=d.querySelector('input');c.checked=!c.checked}});
  m.querySelector('#xpc').onclick=()=>{m.remove();res(null)};
  m.querySelector('#xpg').onclick=()=>{const k=[...m.querySelectorAll('[data-mn]')].filter(c=>c.checked).map(c=>c.dataset.mn);if(!k.length)return toast('Tick at least one month',true);m.remove();res(k)}})}
-async function xiSlim(sc,months){const want=new Set(['EMPLOYEE MASTER','SALARY REGISTER'].concat(months).map(x=>x.toUpperCase()));
+async function xiSlim(sc,months){const want=new Set(['EMPLOYEE MASTER','EM','SALARY REGISTER'].concat(months).map(x=>x.toUpperCase()));
  const keepPart=new Set(sc.sheets.filter(z=>want.has(z.name.trim().toUpperCase())).map(z=>z.part)),isSheet=new Set(sc.sheets.map(z=>z.part));
  const out=new JSZip(),EMPTY='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>';
  for(const [name,f] of Object.entries(sc.zip.files)){if(f.dir)continue;
@@ -1678,7 +1678,7 @@ async function xiSlim(sc,months){const want=new Set(['EMPLOYEE MASTER','SALARY R
  return out.generateAsync({type:'arraybuffer',compression:'STORE'})}
 async function xiRead(file,sc,months){if(typeof ExcelJS==='undefined')throw new Error('The Excel reader did not load. Check your internet connection and try again.');
  const wb=new ExcelJS.Workbook();await wb.xlsx.load(sc?await xiSlim(sc,months):await file.arrayBuffer());
- const res={master:{},months:[]};let wsM=wb.getWorksheet('EMPLOYEE MASTER');if(!wsM)wb.eachSheet(w=>{if(!wsM&&w.name.toUpperCase()!=='SALARY REGISTER'&&xiHdrRow(w,c=>String(xiVal(c)||'').trim()==='Employee ID')&&xiHdrRow(w,c=>String(xiVal(c)||'').trim()==='Employee Name'))wsM=w});if(wsM)res.master=xiParseMaster(wsM);const wsR=wb.getWorksheet('SALARY REGISTER');res.reg=wsR?xiParseRegister(wsR):null;
+ const res={master:{},months:[]};let wsM=wb.getWorksheet('EMPLOYEE MASTER')||wb.getWorksheet('EM');if(!wsM)wb.eachSheet(w=>{if(!wsM&&w.name.toUpperCase()!=='SALARY REGISTER'&&xiHdrRow(w,c=>String(xiVal(c)||'').trim()==='Employee ID')&&xiHdrRow(w,c=>String(xiVal(c)||'').trim()==='Employee Name'))wsM=w});if(wsM)res.master=xiParseMaster(wsM);const wsR=wb.getWorksheet('SALARY REGISTER');res.reg=wsR?xiParseRegister(wsR):null;
  wb.eachSheet(ws=>{const m=/^([A-Z]{3}) ATTENDANCE$/.exec(ws.name.trim().toUpperCase());if(!m||!XI_MON.includes(m[1]))return;const p=xiParseMonth(ws);if(p&&p.people>0)res.months.push(p)});
  if(!res.months.length)wb.eachSheet(ws=>{if(ws===wsM||ws===wsR)return;if(!xiHdrRow(ws,(c,n)=>n===5&&xiVal(c) instanceof Date))return;const p=xiParseMonth(ws);if(p&&p.people>0)res.months.push(p)});/* a month sheet with any name: found by its date header */
  res.months.sort((a,b)=>a.key<b.key?-1:1);return res}
