@@ -3895,7 +3895,8 @@ VIEWS.salstruct=async()=>{
    document.querySelectorAll('.ssg input,.ssg select').forEach(i=>i.oninput=refresh);
    if($('#ssk'))$('#ssk').onclick=()=>{S.edit=false;load()};if($('#ssr'))$('#ssr').onclick=()=>{load()};
    if($('#sss'))$('#sss').onclick=save}
-  window._ssx=()=>{const out=[];L.forEach(([l,k,t])=>{const o={Description:l};sx.forEach(s=>{o[s==='male'?'Male':'Female']=Math.round((t==='in'?(WK[s]||{})[key[k]]:t==='van'?VAN[s]:C[s][k])*100)/100||0});out.push(o)});return out}};
+  window._ssx=()=>{const out=[];L.forEach(([l,k,t])=>{const o={Description:l};sx.forEach(s=>{o[s==='male'?'Male':'Female']=Math.round((t==='in'?(WK[s]||{})[key[k]]:t==='van'?VAN[s]:C[s][k])*100)/100||0});out.push(o)});return out};
+  window._ssr=()=>({sx,title:esc(r.contractor)+' - '+esc(r.grp)+' - per head per day',rows:L.map(([l,k,t])=>({l,t:t||'',v:sx.map(s=>Math.round((t==='in'?(WK[s]||{})[key[k]]:t==='van'?VAN[s]:C[s][k])*100)/100||0)}))})};
  const refresh=()=>{const act=document.activeElement,id=act&&(act.id||''),dk=act&&act.dataset?act.dataset.s+act.dataset.k:'';const pos=act&&act.selectionStart;draw();
   const n=id?$('#'+id):dk?document.querySelector(`.sv[data-s="${act.dataset.s}"][data-k="${act.dataset.k}"]`):null;if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}};
  const save=async()=>{const r=rows.find(x=>String(x.row_id)===String(S.c));const f=s=>({basic:WK[s].basic??null,hra:WK[s].hra??null,incentive:WK[s].incentive??null});
@@ -3907,7 +3908,17 @@ VIEWS.salstruct=async()=>{
  $('#ssc').onchange=()=>{S.c=$('#ssc').value;S.edit=false;load()};
  $('#ssg').onchange=()=>{S.g=$('#ssg').value;draw()};
  if($('#sse'))$('#sse').onclick=()=>{if(!ST)return toast('Choose a contractor first',true);S.edit=!S.edit;$('#sse').textContent=S.edit?'View mode':'✎ Edit';draw()};
- $('#ssx').onclick=()=>{if(!ST)return toast('Choose a contractor first',true);csv(window._ssx(),'Salary_Structure.csv')};
+ $('#ssx').onclick=async()=>{if(!ST)return toast('Choose a contractor first',true);
+  if(typeof ExcelJS==='undefined'){toast('The Excel library did not load - check the internet connection',true);return}
+  const X=window._ssr(),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Salary Structure',{views:[{state:'frozen',ySplit:3,showGridLines:false}],pageSetup:{orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+  const F=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),ln=c=>({style:'thin',color:{argb:'FF'+c}}),BX=c=>({top:ln(c),left:ln(c),bottom:ln(c),right:ln(c)});
+  const nc=X.sx.length+1;[44,...X.sx.map(()=>16)].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  ws.mergeCells(1,1,1,nc);const t=ws.getCell(1,1);t.value='Salary Structure';t.font={name:'Calibri',size:14,bold:true,color:{argb:'FF0B2250'}};ws.getRow(1).height=24;
+  ws.mergeCells(2,1,2,nc);const s2=ws.getCell(2,1);s2.value=X.title.replace(/&amp;/g,'&');s2.font={name:'Calibri',size:11,color:{argb:'FF38507A'}};
+  const hr=ws.getRow(3);hr.height=22;['Description',...X.sx.map(s=>s==='male'?'MALE':'FEMALE')].forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.fill=F('3F73BD');c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.border=BX('FFFFFF');c.alignment={horizontal:i?'center':'left',vertical:'middle'}});
+  X.rows.forEach((o,i)=>{const row=ws.getRow(4+i),fill=o.t==='n'?'3F73BD':o.t==='t'?'BDD5F3':o.t==='e'?'D7E6FA':'FFFFFF',fc=o.t==='n'?'FFFFFF':'0B2250',bold=o.t==='t'||o.t==='e'||o.t==='n';
+   [o.l,...o.v].forEach((v,k)=>{const c=row.getCell(k+1);c.value=v;c.fill=F(fill);c.border=BX('D3DFF2');c.font={name:'Calibri',size:11,bold:bold,color:{argb:'FF'+fc}};c.alignment={horizontal:k?'center':'left',vertical:'middle'};if(k)c.numFmt=Number.isInteger(v)?'#,##0':'#,##0.00'});row.height=19});
+  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Salary_Structure.xlsx');toast('Excel downloaded')};
  $('#ssp').onclick=()=>window.print();
  if(S.c)load()};
 VIEWS.salcard=async()=>{const d=await call(P('salary_card_list'));const all=d.rows||[];const hrs=Number(d.rules?.day_hours)||8,mult=Number(d.rules?.ot_multiplier_non_migrant)||1.5;
