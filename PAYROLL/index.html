@@ -3859,14 +3859,14 @@ VIEWS.salstruct=async()=>{
  $('#main').innerHTML=`<style>.ss{border-collapse:collapse;width:100%;max-width:760px;table-layout:fixed;font-size:13px;background:#fff;color:#0b2250}.ss th:first-child,.ss td.l{width:300px}.ss th{background:#3f73bd;color:#fff;padding:8px 10px;border:1px solid #fff}.ss td{padding:6px 10px;border:1px solid #d3dff2;text-align:center}.ss td.l{text-align:left}.ss tr.t td{background:#bdd5f3;font-weight:700}.ss tr.e td{background:#d7e6fa;font-weight:700}.ss tr.n td{background:#3f73bd;color:#fff;font-weight:700}.ss input{width:100px;text-align:center;background:#fff7d6;border:1px solid #d4a017;border-radius:6px;padding:4px 6px;color:#0b2250;font-weight:600}.ss .fx{font-size:10px;color:#8a97b2;margin-left:4px}.ssg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}.ssg label{font-size:12px}.ssg input,.ssg select{width:100%;background:#fff7d6;border:1px solid #d4a017}</style>
  <div class="card"><h2>Salary Structure <span class="tag" id="ssm">VIEW</span></h2>
  <div class="mut">Wage structure per head per day for a Contractor and Group: Basic, HRA and Incentive, deductions, employer cost, service charges, van and GST. <b>Basic, HRA and Incentive saved here fill the Salary Card</b> (used for new employees only). EPF, ESI, GST, service and the other settings are what-if figures: they change only through Revisions / Contractor Terms.</div>
- <div class="row noprint" style="margin-top:10px"><label>Contractor<select id="ssc"><option value="">- choose -</option>${rows.map(r=>`<option value="${r.row_id}" ${String(S.c)===String(r.row_id)?'selected':''}>${esc(r.contractor)} (${esc(r.grp)})</option>`).join('')}</select></label>
+ <div class="row noprint" style="margin-top:10px"><label>Contractor<select id="ssc"><option value="">- choose -</option><option value="ALL" ${S.c==='ALL'?'selected':''}>All contractors</option>${rows.map(r=>`<option value="${r.row_id}" ${String(S.c)===String(r.row_id)?'selected':''}>${esc(r.contractor)} (${esc(r.grp)})</option>`).join('')}</select></label>
  <label>Gender<select id="ssg"><option>Both</option><option>Male</option><option>Female</option></select></label>
  ${canEdit?`<button class="b l" id="sse">✎ Edit</button>`:''}<button class="b l" id="ssx">${bt('down','Excel')}</button><button class="b l" id="ssp">${bt('print','Print')}</button></div>
  <div id="sso" style="margin-top:12px" class="mut">Choose a contractor.</div></div>`;
  $('#ssg').value=S.g;
  const settings=()=>{const g=id=>Number($('#st_'+id)?.value);const e=S.edit&&$('#st_epfE');
   return e?{epfE:g('epfE')/100,esiE:g('esiE')/100,epfR:g('epfR')/100,esiR:g('esiR')/100,gst:g('gst')/100,smode:$('#st_sm').value,srate:g('sr')/(($('#st_sm').value==='percent_gross')?100:1),days:g('days')||30,oth:g('oth')||0,otIn:ST.otIn,borne:ST.borne,grp:ST.grp,hrs,mult}:ST};
- const load=async()=>{const r=rows.find(x=>String(x.row_id)===String(S.c));if(!r){ST=null;$('#sso').innerHTML='Choose a contractor.';return}
+ const load=async()=>{if(S.c==='ALL'){ST=null;$('#sso').innerHTML='All contractors selected - click Excel to download every contractor on its own sheet.';return}const r=rows.find(x=>String(x.row_id)===String(S.c));if(!r){ST=null;$('#sso').innerHTML='Choose a contractor.';return}
   const x=await P('salary_structure',{p_contractor:Number(r.contractor_id)});if(x.error){toast(cleanErr(x.error.message),true);return}
   T=x.data.terms;RR=x.data.rules;const dflt=Number(T.van_man_day_rate)||0;
   const sr=await P('structure_rates_list');SRL=(!sr.error&&Array.isArray(sr.data))?sr.data.filter(z=>String(z.contractor_id)===String(r.contractor_id)):[];
@@ -3874,6 +3874,12 @@ VIEWS.salstruct=async()=>{
   SH=SRL.length?{male:srf('male')||{},female:srf('female')||{}}:null;
   ST={epfE:Number(RR.pf_employee_rate),esiE:Number(RR.esi_employee_rate),epfR:Number(T.epf_rate),esiR:Number(T.esic_rate),gst:Number(T.gst_rate),smode:T.service_mode||'none',srate:Number(T.service_rate)||0,days:30,oth:r.grp==='Migrant'?4:r.grp==='Non Migrant'?1:0,otIn:OT_DEFAULT_HRS[r.contractor]||0,borne:!!SH,grp:r.grp,hrs,mult};
   WK=SH?{male:{...SH.male},female:{...SH.female}}:{male:{...(r.male||{})},female:{...(r.female||{})}};VAN={male:dflt,female:dflt};draw()};
+ const ssModel=(r,st,wk,van,sx)=>{const key={B:'basic',H:'hra',I:'incentive'};
+  const C={};sx.forEach(s=>{const w=wk[s]||{};C[s]=salStructCalc({basic:w.basic,hra:w.hra,incentive:w.incentive,van:van[s],otRate:otFix(r.contractor,s),borne:st.borne},st)});
+  const lab={pfE:'Employee EPF @ '+pc(st.epfE)+'% on Basic',esE:'Employee ESI @ '+pc(st.esiE)+'% on Gross',pfR:'Employer EPF @ '+pc(st.epfR)+'% on Basic',esR:'Employer ESI @ '+pc(st.esiR)+'% on Gross',sv:st.smode==='percent_gross'?'Service charges @ '+pc(st.srate)+'% on Gross':st.smode==='per_man_day'?'Service charges (Rs '+st.srate+' per man-day)':'Service charges (none)',gst:'GST @ '+pc(st.gst)+'%'};
+  const L=[['Basic','B','in'],['HRA','H','in'],['Incentive','I','in'],...(st.otIn?[['OT allowance ('+st.otIn+' hrs default x OT rate/hr)','O']]:[]),['TOTAL (Gross)','g','t'],[lab.pfE,'pfE'],[lab.esE,'esE'],['Total deduction','ded','t'],['NET SALARY (take home)','net','n'],[lab.pfR,'pfR'],[lab.esR,'esR'],['SUB TOTAL-1','s1','t'],[lab.sv,'sv'],['Van per day','V','van'],['PER HEAD EXCL GST','s2','e'],[lab.gst,'gst'],['PER HEAD INC GST','inc','n'],['OT rate per hour','otr'],['OT amount per day ('+st.oth+' hr)','ota'],['Per head per month ('+st.days+' days) inc GST','pm','e']];
+  const Lb=[['Basic','B','in'],['HRA','H','in'],['OT Allowance (Incentive)','I','in'],['EPF @ '+pc(st.epfE)+'% (employee, borne by contractor)','pfE'],['ESI @ '+pc(st.esiE)+'% (employee, borne by contractor)','esE'],['EPF @ '+pc(st.epfR)+'%','pfR'],['ESI @ '+pc(st.esiR)+'%','esR'],['Total Cost','s1','t'],[lab.sv,'sv'],['Van per day','V','van'],['PER HEAD EXCL GST (Total Cost Per Duty)','s2','e'],[lab.gst,'gst'],['PER HEAD INC GST','inc','n'],['Per head per month ('+st.days+' days) inc GST','pm','e'],['Per Day Gross to employee','gpay','t'],['Total deduction','ded'],['NET SALARY (wage base)','net','n']];
+  return {sx,borne:!!st.borne,days:st.days,oth:st.oth,title:r.contractor+' - '+r.grp+' - per head per day',rows:(st.borne?Lb:L).map(([l,k,t])=>({l,k,t:t||'',v:sx.map(s=>Math.round((t==='in'?(wk[s]||{})[key[k]]:t==='van'?van[s]:C[s][k])*100)/100||0)}))}};
  const draw=()=>{if(!ST)return;const r=rows.find(x=>String(x.row_id)===String(S.c)),ed=S.edit,st=ed?settings():ST;
   const sx=S.g==='Both'?['male','female']:[S.g.toLowerCase()];
   const cell=(k,sxn,v,fx)=>ed&&!fx?`<td><input class="sv" data-s="${sxn}" data-k="${k}" type="number" step="0.01" value="${v??''}"></td>`:`<td>${v==null||v===''?'-':nf(v)}${ed&&fx?'<span class="fx">formula</span>':''}</td>`;
@@ -3896,7 +3902,7 @@ VIEWS.salstruct=async()=>{
    if($('#ssk'))$('#ssk').onclick=()=>{S.edit=false;load()};if($('#ssr'))$('#ssr').onclick=()=>{load()};
    if($('#sss'))$('#sss').onclick=save}
   window._ssx=()=>{const out=[];L.forEach(([l,k,t])=>{const o={Description:l};sx.forEach(s=>{o[s==='male'?'Male':'Female']=Math.round((t==='in'?(WK[s]||{})[key[k]]:t==='van'?VAN[s]:C[s][k])*100)/100||0});out.push(o)});return out};
-  window._ssr=()=>({sx,title:esc(r.contractor)+' - '+esc(r.grp)+' - per head per day',rows:L.map(([l,k,t])=>({l,t:t||'',v:sx.map(s=>Math.round((t==='in'?(WK[s]||{})[key[k]]:t==='van'?VAN[s]:C[s][k])*100)/100||0)}))})};
+  window._ssr=()=>ssModel(r,st,WK,VAN,sx)};
  const refresh=()=>{const act=document.activeElement,id=act&&(act.id||''),dk=act&&act.dataset?act.dataset.s+act.dataset.k:'';const pos=act&&act.selectionStart;draw();
   const n=id?$('#'+id):dk?document.querySelector(`.sv[data-s="${act.dataset.s}"][data-k="${act.dataset.k}"]`):null;if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}};
  const save=async()=>{const r=rows.find(x=>String(x.row_id)===String(S.c));const f=s=>({basic:WK[s].basic??null,hra:WK[s].hra??null,incentive:WK[s].incentive??null});
@@ -3908,17 +3914,40 @@ VIEWS.salstruct=async()=>{
  $('#ssc').onchange=()=>{S.c=$('#ssc').value;S.edit=false;load()};
  $('#ssg').onchange=()=>{S.g=$('#ssg').value;draw()};
  if($('#sse'))$('#sse').onclick=()=>{if(!ST)return toast('Choose a contractor first',true);S.edit=!S.edit;$('#sse').textContent=S.edit?'View mode':'✎ Edit';draw()};
- $('#ssx').onclick=async()=>{if(!ST)return toast('Choose a contractor first',true);
-  if(typeof ExcelJS==='undefined'){toast('The Excel library did not load - check the internet connection',true);return}
-  const X=window._ssr(),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Salary Structure',{views:[{state:'frozen',ySplit:3,showGridLines:false}],pageSetup:{orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
+ const ssWrite=(ws,X)=>{
   const F=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h}}),ln=c=>({style:'thin',color:{argb:'FF'+c}}),BX=c=>({top:ln(c),left:ln(c),bottom:ln(c),right:ln(c)});
-  const nc=X.sx.length+1;[44,...X.sx.map(()=>16)].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  ws.views=[{state:'frozen',ySplit:3,showGridLines:false}];ws.pageSetup={orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0};
+  const nc=X.sx.length+1;[46,...X.sx.map(()=>16)].forEach((w,i)=>ws.getColumn(i+1).width=w);
   ws.mergeCells(1,1,1,nc);const t=ws.getCell(1,1);t.value='Salary Structure';t.font={name:'Calibri',size:14,bold:true,color:{argb:'FF0B2250'}};ws.getRow(1).height=24;
-  ws.mergeCells(2,1,2,nc);const s2=ws.getCell(2,1);s2.value=X.title.replace(/&amp;/g,'&');s2.font={name:'Calibri',size:11,color:{argb:'FF38507A'}};
+  ws.mergeCells(2,1,2,nc);const s2=ws.getCell(2,1);s2.value=X.title;s2.font={name:'Calibri',size:11,color:{argb:'FF38507A'}};
   const hr=ws.getRow(3);hr.height=22;['Description',...X.sx.map(s=>s==='male'?'MALE':'FEMALE')].forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.fill=F('3F73BD');c.font={name:'Calibri',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.border=BX('FFFFFF');c.alignment={horizontal:i?'center':'left',vertical:'middle'}});
+  const at={};X.rows.forEach((o,i)=>{at[o.k]=4+i});
+  const has=(...a)=>a.every(k=>at[k]);
+  const fm=(k,col)=>{const R=q=>col+at[q],sum=a=>a.filter(q=>at[q]).map(R).join('+');
+   if(X.borne){if(k==='ded'&&has('pfE','esE'))return R('pfE')+'+'+R('esE');if(k==='net'&&has('B','H','I'))return sum(['B','H','I']);if(k==='gpay'&&has('net','ded'))return R('net')+'+'+R('ded');if(k==='s1'&&has('net','ded','pfR','esR'))return R('net')+'+'+R('ded')+'+'+R('pfR')+'+'+R('esR')}
+   else{if(k==='g'&&has('B','H','I'))return sum(['B','H','I','O']);if(k==='ded'&&has('pfE','esE'))return R('pfE')+'+'+R('esE');if(k==='net'&&has('g','ded'))return R('g')+'-'+R('ded');if(k==='s1'&&has('g','pfR','esR'))return R('g')+'+'+R('pfR')+'+'+R('esR');if(k==='ota'&&has('otr'))return R('otr')+'*'+(Number(X.oth)||0)}
+   if(k==='s2'&&has('s1','sv','V'))return R('s1')+'+'+R('sv')+'+'+R('V');if(k==='inc'&&has('s2','gst'))return R('s2')+'+'+R('gst');if(k==='pm'&&has('inc'))return R('inc')+'*'+(Number(X.days)||30);return null};
   X.rows.forEach((o,i)=>{const row=ws.getRow(4+i),fill=o.t==='n'?'3F73BD':o.t==='t'?'BDD5F3':o.t==='e'?'D7E6FA':'FFFFFF',fc=o.t==='n'?'FFFFFF':'0B2250',bold=o.t==='t'||o.t==='e'||o.t==='n';
-   [o.l,...o.v].forEach((v,k)=>{const c=row.getCell(k+1);c.value=v;c.fill=F(fill);c.border=BX('D3DFF2');c.font={name:'Calibri',size:11,bold:bold,color:{argb:'FF'+fc}};c.alignment={horizontal:k?'center':'left',vertical:'middle'};if(k)c.numFmt=Number.isInteger(v)?'#,##0':'#,##0.00'});row.height=19});
-  const buf=await wb.xlsx.writeBuffer();BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'Salary_Structure.xlsx');toast('Excel downloaded')};
+   [o.l,...o.v].forEach((v,k)=>{const c=row.getCell(k+1);if(k){const f=fm(o.k,String.fromCharCode(65+k));c.value=f?{formula:f,result:v}:v}else c.value=v;c.fill=F(fill);c.border=BX('D3DFF2');c.font={name:'Calibri',size:11,bold:bold,color:{argb:'FF'+fc}};c.alignment={horizontal:k?'center':'left',vertical:'middle'};if(k)c.numFmt=Number.isInteger(v)?'#,##0':'#,##0.00'});row.height=19})};
+ const ssDown=(wb,name)=>{wb.calcProperties={fullCalcOnLoad:true};return wb.xlsx.writeBuffer().then(buf=>{BB.bbDown(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),name);toast('Excel downloaded')})};
+ $('#ssx').onclick=async()=>{
+  if(typeof ExcelJS==='undefined'){toast('The Excel library did not load - check the internet connection',true);return}
+  const sx=S.g==='Both'?['male','female']:[S.g.toLowerCase()];
+  if(S.c==='ALL'){
+   const sr=await P('structure_rates_list'),SRA=(!sr.error&&Array.isArray(sr.data))?sr.data:[];
+   const wb=new ExcelJS.Workbook(),used=new Set();let n=0;
+   for(const r of rows){const x=await P('salary_structure',{p_contractor:Number(r.contractor_id)});if(x.error){toast(cleanErr(x.error.message),true);return}
+    const T=x.data.terms,RR=x.data.rules,dflt=Number(T.van_man_day_rate)||0,SRL2=SRA.filter(z=>String(z.contractor_id)===String(r.contractor_id));
+    const srf=g=>{const z=SRL2.find(q=>q.gender===g);return z?{basic:z.basic==null?null:+z.basic,hra:z.hra==null?null:+z.hra,incentive:z.incentive==null?null:+z.incentive}:null};
+    const SH2=SRL2.length?{male:srf('male')||{},female:srf('female')||{}}:null;
+    const st={epfE:Number(RR.pf_employee_rate),esiE:Number(RR.esi_employee_rate),epfR:Number(T.epf_rate),esiR:Number(T.esic_rate),gst:Number(T.gst_rate),smode:T.service_mode||'none',srate:Number(T.service_rate)||0,days:30,oth:r.grp==='Migrant'?4:r.grp==='Non Migrant'?1:0,otIn:OT_DEFAULT_HRS[r.contractor]||0,borne:!!SH2,grp:r.grp,hrs,mult};
+    const wk=SH2?{male:{...SH2.male},female:{...SH2.female}}:{male:{...(r.male||{})},female:{...(r.female||{})}};
+    let nm=(r.contractor+' '+r.grp).replace(/[\\\/\*\?:\[\]]/g,'-').slice(0,31),i=2;const base=nm;while(used.has(nm.toLowerCase())){nm=base.slice(0,28)+' '+(i++)}used.add(nm.toLowerCase());
+    ssWrite(wb.addWorksheet(nm),ssModel(r,st,wk,{male:dflt,female:dflt},sx));n++}
+   if(!n)return toast('No contractors found',true);
+   await ssDown(wb,'Salary_Structure_All_Contractors.xlsx');return}
+  if(!ST)return toast('Choose a contractor first',true);
+  const wb=new ExcelJS.Workbook();ssWrite(wb.addWorksheet('Salary Structure'),window._ssr());await ssDown(wb,'Salary_Structure.xlsx')};
  $('#ssp').onclick=()=>window.print();
  if(S.c)load()};
 VIEWS.salcard=async()=>{const d=await call(P('salary_card_list'));const all=d.rows||[];const hrs=Number(d.rules?.day_hours)||8,mult=Number(d.rules?.ot_multiplier_non_migrant)||1.5;
