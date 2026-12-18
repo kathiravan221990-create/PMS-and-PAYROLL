@@ -500,8 +500,8 @@ function newJobModal(cb){const m=modal(`<h2>Add new job / job spec</h2><div clas
 
 let STOCK_BASE_LIVE=null;
 const NAVMAP={access:'access',users:'users',status:'status',so:'invoice',inward:'employees',outward:'register',scrap:'revisions',quality:'status',carton:'otherpay',slitting:'attendance',production:'dashboard',manpower:'users',skids:'photos',inventory:'months',daily:'slip',recon:'pfesi',datalog:'shifts',masters:'contractors',rules:'rulebook',rulebook:'rulebook',importx:'otherpay',tracking:'otherpay',backdate:'revisions',rscrap:'revisions',rslit:'attendance',rprod:'dashboard',rman:'users',rjobs:'contractors',rcpt:'billing',jobcalc:'billing',boxreg:'register',cstock:'otherpay',astock:'otherpay'};
-const TITLES={access:'Tab Access',users:'Users & Roles',rulebook:'Rules book',importx:'Import Excel',so:'Sale Order',inward:'Inward',outward:'Outward',scrap:'Scrap entry',quality:'Job Master',carton:'Carton & Alum/Tape entry',slitting:'Slitting',production:'Production',manpower:'Manpower',skids:'Skid details',inventory:'Inventory',daily:'Daily production report',recon:'Production vs Dispatch',datalog:'Data log',status:'Dashboard',masters:'Man Power Matrix',rules:'Rules',tracking:'Stock tracking',backdate:'Back-date review',rscrap:'Scrap report',rslit:'Slitting report',rprod:'Production report',rman:'Manpower report',rjobs:'Jobs (Target & Man power)',rcpt:'Cost / Tin Target',jobcalc:'Job Calculator',boxreg:'Box Register',cstock:'Carton stock',astock:'Alum & Tape stock'};
-const GROUPS=[['STATUS',[['status','Dashboard']]],['SCM',[['so','Sale Order'],['inward','Inward'],['outward','Outward'],['scrap','Scrap'],['carton','Carton & Alum/Tape'],['cstock','Carton stock'],['astock','Alum & Tape stock']]],['QUALITY',[['quality','Job Master'],['jobcalc','Job Calculator']]],['PRODUCTION',[['slitting','Slitting'],['production','Production']]],['SETTINGS',[['masters','Man Power Matrix'],['tracking','Stock tracking'],['backdate','Back-date review'],['importx','Import Excel'],['rulebook','Rules book'],['rules','Rules'],['access','Tab Access']]],['REPORTS',[['skids','Skid details'],['rslit','Slitting report'],['rprod','Production report'],['rman','Manpower report'],['rjobs','Jobs (Target & Man power)'],['rcpt','Cost / Tin Target'],['inventory','Inventory'],['daily','Daily production report'],['recon','Production vs Dispatch'],['rscrap','Scrap report'],['boxreg','Box Register']]]];
+const TITLES={access:'Tab Access',users:'Users & Roles',rulebook:'Rules book',importx:'Import Excel',so:'Sale Order',inward:'Inward',outward:'Outward',scrap:'Scrap entry',quality:'Job Master',carton:'Carton & Alum/Tape entry',slitting:'Slitting',production:'Production',manpower:'Manpower',skids:'Skid details',inventory:'Inventory',daily:'Daily production report',recon:'Stock Analysis',datalog:'Data log',status:'Dashboard',masters:'Man Power Matrix',rules:'Rules',tracking:'Stock tracking',backdate:'Back-date review',rscrap:'Scrap report',rslit:'Slitting report',rprod:'Production report',rman:'Manpower report',rjobs:'Jobs (Target & Man power)',rcpt:'Cost / Tin Target',jobcalc:'Job Calculator',boxreg:'Box Register',cstock:'Carton stock',astock:'Alum & Tape stock'};
+const GROUPS=[['STATUS',[['status','Dashboard']]],['SCM',[['so','Sale Order'],['inward','Inward'],['outward','Outward'],['scrap','Scrap'],['carton','Carton & Alum/Tape'],['cstock','Carton stock'],['astock','Alum & Tape stock']]],['QUALITY',[['quality','Job Master'],['jobcalc','Job Calculator']]],['PRODUCTION',[['slitting','Slitting'],['production','Production']]],['SETTINGS',[['masters','Man Power Matrix'],['tracking','Stock tracking'],['backdate','Back-date review'],['importx','Import Excel'],['rulebook','Rules book'],['rules','Rules'],['access','Tab Access']]],['REPORTS',[['skids','Skid details'],['rslit','Slitting report'],['rprod','Production report'],['rman','Manpower report'],['rjobs','Jobs (Target & Man power)'],['rcpt','Cost / Tin Target'],['inventory','Inventory'],['daily','Daily production report'],['recon','Stock Analysis'],['rscrap','Scrap report'],['boxreg','Box Register']]]];
 let THRESH=50;
 // delete an entry from a list: confirm first, some rows are protected (guard returns the reason)
 const bindDel=(list,key,what,label,after,guard)=>document.querySelectorAll('[data-del]').forEach(a=>a.onclick=()=>{
@@ -1580,7 +1580,7 @@ const RB_REPORTS=()=>[
  {n:'Cost / Tin Target',v:'rcpt',r:['Cost per tin = (man power cost + loading + transport + incentive) per day divided by the output per day of the product, from the MP Matrix. Salary, loading, transport and incentive typed on the report are for trying out a target and are not saved.']},
  {n:'Inventory',v:'inventory',r:['Instock and WIP skids: sheets left and the Body / Lid / Bottom they can still give.','Instock skids older than '+rv('non_moving_months')+' months are flagged Non-Moving.']},
  {n:'Daily production report',v:'daily',r:['CAN: job-wise Opening, Production, FG, SFG, Scrap, Dispatch and Closing for one day; stock rolls forward from 30 Jun 2026; Dispatch comes from Outward.','Components: Bottom is used by CAN production plus scrap of the day; Lid and Tagger by CAN dispatch of the day. Body is not tracked.']},
- {n:'Production vs Dispatch',v:'recon',r:['CAN actual production against dispatch, job-wise and month-wise; scrap is never dispatched. Opening and Closing use the same ledger as the Daily report.']},
+ {n:'Stock Analysis',v:'recon',r:['CAN actual production against dispatch, job-wise and month-wise; scrap is never dispatched. Opening and Closing use the same ledger as the Daily report.']},
  {n:'Scrap report',v:'rscrap',r:['Scrap kg and component counts by job, using the Job Master weights.']},
  {n:'Box Register',v:'boxreg',r:['One row per dispatch line; boxes × quantity per box is checked against the dispatch quantity. Mismatches come first.']},
  {n:'Carton stock / Alum & Tape stock',v:'cstock',r:['Purchased, issued and balance for each item. A negative balance is flagged.']}];
@@ -1876,7 +1876,7 @@ VIEWS.inventory=()=>rep('Inventory','Instock and WIP skids together: sheets stil
 const canMade=(id,to)=>PROD.filter(r=>r.comp==='CAN'&&jobId(r.colour,r.variant,r.shape,r.vendor,r.job,r.spec)===id&&(!to||r.date<to)).reduce((a,r)=>a+(+r.fg||0)+(+r.sfg||0),0);
 const disp=(id,to,on)=>OUT.filter(o=>o.jid===id&&(on?o.date===on:(!to||o.date<to))).reduce((a,o)=>a+(+o.qty||0),0);
 /* 6 Daily production report */
-/* ------------- stock ledger used by the Daily report and Production vs Dispatch (rules of the old PMS Elite file) -------------
+/* ------------- stock ledger used by the Daily report and Stock Analysis (rules of the old PMS Elite file) -------------
    CAN stock      : Opening + Production (actual, scrap shown separately) - Dispatch (Outward)
    Component stock: Production of that component - what the matching CAN (same Job Name + Spec, same exact date) used:
                     BOTTOM -> CAN actual production + scrap ; LID and TAGGER -> CAN dispatch.  (Body is not tracked here)  */
@@ -1965,19 +1965,98 @@ VIEWS.daily=()=>{
   return {kp:[[rows.length,'Component rows'],[rows.reduce((a,r)=>a+(+String(r[4]).replace(/,/g,'')),0).toLocaleString(),'Produced'],[rows.reduce((a,r)=>a+(+String(r[5]).replace(/,/g,'')),0).toLocaleString(),'Consumed'],[neg,'Below zero']],
    html:hd+tbl(h,rows,'No component production or consumption on this date')+'<div class="mut" style="margin-top:6px">Consumption: BOTTOM = CAN production + scrap that day; LID and TAGGER = CAN dispatch that day (same Job Name + Spec).</div>',csv:[h].concat(rows.map(r=>r.map(x=>String(x).replace(/<[^>]*>/g,''))))}});
  $('#mc').onclick=()=>{DPM='CAN';VIEWS.daily()};$('#mo').onclick=()=>{DPM='COMP';VIEWS.daily()}};
-/* 7 Production vs Dispatch (the matching report) */
-VIEWS.recon=()=>rep('Production vs Dispatch','Production (CAN actual; scrap is shown elsewhere and never dispatched) against Dispatch, job-wise and month-wise, with Opening and Closing stock from the same ledger as the Daily report.',
- monSel(PROD.concat(OUT))+fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs')),
- ()=>{const m=$('#m').value,jf=$('#j').value,sf=$('#s').value,from=m?dayBefore(m+'-01'):STOCK_BASE,to=m?m+'-31':'2099-12-31';
-  const ks=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf));
-  const rows=ks.map(b=>{const op=m?canClose(b.job,b.spec,from):baseQ(b.job,b.spec,'CAN'),pr=sumA(canProd(b.job,b.spec,from,to),r=>r.actual),dp=dispQ(b.job,b.spec,from,to),cl=op+pr-dp;
-    return {b,op,pr,dp,cl,st:op+pr<dp?'E':dp===op+pr?'D':'S'}}).filter(x=>x.pr||x.dp);
-  const h=['Job ID','Job Name','Job Spec','Opening','Production','Dispatch','Closing','Status'],
-   out=rows.map(x=>[rid(x.b),esc(x.b.job),esc(x.b.spec),x.op.toLocaleString(),x.pr.toLocaleString(),x.dp.toLocaleString(),`<b>${x.cl.toLocaleString()}</b>`,x.st==='E'?tg('bad','⚠ Error - dispatch above stock'):x.st==='D'?tg('ok','✓ Dispatched'):tg('warn','📦 In stock')]);
-  // Sale Order balance: what was ordered against what has been produced and dispatched for that order
-  return {kp:[[rows.length,'Jobs'],[rows.filter(x=>x.st==='D').length,'Dispatched'],[rows.filter(x=>x.st==='S').length,'In stock'],[rows.filter(x=>x.st==='E').length,'Errors']],
-   html:tbl(h,out,'No production or dispatch')+'<div class="mut" style="margin-top:6px"><b>✓ Dispatched</b>: Opening + Production equals Dispatch. <b>📦 In stock</b>: more was produced than dispatched, the balance is in stock. <b>⚠ Error</b>: Dispatch is above Opening + Production, so something was mis-entered.</div>',
-   csv:[h].concat(out.map(r=>r.map(x=>String(x).replace(/<[^>]*>/g,''))))}});
+/* 7 Stock Analysis (the matching report) */
+function pqCss(){if(document.getElementById('pqcss'))return;const st=document.createElement('style');st.id='pqcss';st.textContent=`
+.pq{background:#071a3d;border-radius:12px;padding:16px 18px;color:#dbe7ff;font-size:14px}.pq *{box-sizing:border-box}
+.pq .pqt{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pq h1{margin:0;font-size:24px;color:#fff;font-weight:600}.pq .pqs{color:#8fb0e8;font-size:12.5px;margin-top:3px}
+.pq .pqf{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pq select,.pq input[type=number],.pq .pqx{background:#0f2f66;color:#cfe0ff;border:1px solid #1d4a94;padding:6px 10px;font-size:13px;border-radius:0;height:32px}
+.pq input[type=number]{width:62px}.pq label.pql{font-size:11px;color:#8fb0e8;display:flex;flex-direction:column;gap:2px}
+.pq .pqg button{background:#0f2f66;color:#9db8e8;border:1px solid #1d4a94;padding:6px 16px;font-size:13px;border-radius:0;height:32px;cursor:pointer}.pq .pqg button.on{background:#2a67c9;color:#fff}
+.pq .pqx{cursor:pointer}
+.pq .pqk{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+.pq .pqb{background:#0f2f66;border:1px solid #1d4a94;border-radius:10px;padding:12px 14px;display:flex;gap:12px;align-items:center}
+.pq .pqb i{font-style:normal;font-size:28px}.pq .pqb span{display:block;font-size:12px;color:#9db8e8}.pq .pqb div{min-width:0}.pq .pqb b{white-space:nowrap;font-size:21px;font-weight:600;color:#f2c14e;font-variant-numeric:tabular-nums}.pq .pqb small{font-size:12px;color:#9db8e8;font-weight:400}
+.pq .pq2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.pq .pqc{background:#0c2757;border:1px solid #1a3d7c;border-radius:10px;padding:12px 14px;margin-top:10px}.pq .pq2 .pqc{margin-top:0}
+.pq h3{margin:0 0 8px;font-size:15px;color:#fff;font-weight:600}.pq h3 small{font-weight:400;color:#8fb0e8;font-size:12px}
+.pq table{width:100%;border-collapse:collapse;font-size:13.5px;background:transparent;border:0}.pq table tr,.pq table tr:nth-child(even),.pq table tr:nth-child(odd){background:transparent}.pq table tr td{color:#dbe7ff!important;background:transparent!important;border-left:0;border-right:0}.pq th{border:0;border-bottom:1px solid #1d4a94}.pq table tr.t td{background:#12376f!important}.pq table tr.sel td{background:#143c7e!important}.pq .l3 td:nth-child(2),.pq .l3 td:nth-child(3),.pq .l3 th:nth-child(2),.pq .l3 th:nth-child(3){text-align:left}.pq th{background:#0f2f66;color:#9db8e8;font-weight:500;font-size:12px;padding:8px 9px;text-align:right}
+.pq td{padding:8px 9px;text-align:right;border-bottom:1px solid #16376f;font-variant-numeric:tabular-nums}.pq th:first-child,.pq td:first-child{text-align:left}
+.pq tr.t td{font-weight:600}.pq tr.pm{cursor:pointer}.pq table tr td.gd{color:#f2c14e!important;font-weight:600}.pq table tr td.gd.ng{color:#ff9d8a!important}
+.pq .tg2{padding:2px 9px;border-radius:10px;font-size:11.5px}.pq .ok{background:#0e4d3a;color:#7ff0c3}.pq .wn{background:#5a4210;color:#f2c14e}.pq .bd{background:#5a1d1d;color:#ff9d8a}
+.pq .pqlg span{margin-right:16px;font-size:12px;color:#9db8e8}.pq .pqlg i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.pq .pqgp{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:205px}.pq .pqbr{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:17px}.pq .pqbr em{font-style:normal;font-size:10px;color:#cfe0ff;margin-bottom:3px;white-space:nowrap;writing-mode:vertical-rl;transform:rotate(180deg)}.pq .pqbr div{width:100%;border-radius:2px 2px 0 0}
+.pq .pqcols{display:flex;align-items:flex-end;justify-content:space-around;height:225px;border-bottom:1px solid #2a5aa8;margin-top:8px;overflow-x:auto;gap:6px}
+.pq .pqcol{text-align:center;min-width:100px;flex:1;cursor:pointer}.pq .pqstk{width:70%;max-width:64px;margin:0 auto;display:flex;flex-direction:column-reverse}
+.pq .pqfl{margin:9px 0}.pq .pqfl .h{display:flex;justify-content:space-between;font-size:12.5px;color:#9db8e8;margin-bottom:3px}.pq .pqfl .h b{color:#f2c14e;font-weight:600}.pq .pqfl .bb{height:11px;background:#0a2250;border-radius:3px}.pq .pqfl .bb div{height:11px;border-radius:3px}
+.pq .pqn{margin-top:8px;font-size:11.5px;color:#8fb0e8}.pq .pqw{margin-top:8px;font-size:12px;color:#f2c14e}
+@media(max-width:900px){.pq .pqk{grid-template-columns:repeat(2,minmax(0,1fr))}.pq .pq2{grid-template-columns:1fr}}
+@media print{.pq .pqf{display:none}}`;document.head.appendChild(st)}
+VIEWS.recon=()=>{pqCss();
+ const FROM0='2026-07',fN=n=>Math.round(+n||0).toLocaleString('en-IN'),sm=(a,f)=>a.reduce((x,r)=>x+(+f(r)||0),0);
+ const months=[...new Set(SKIDS.filter(x=>!/^INSTOCK/i.test(x.no||'')).map(x=>(x.date||'').slice(0,7)).concat(SLITS.map(t=>(t.date||'').slice(0,7)),OUT.map(o=>(o.date||'').slice(0,7)),PROD.map(r=>(r.date||'').slice(0,7))))].filter(m=>m>=FROM0&&m<=TODAY.slice(0,7)).sort();
+ if(!months.length){$('#main').innerHTML='<div class="card"><h2>Stock Analysis</h2><div class="mut">No production, slitting or dispatch entries yet.</div></div>';return}
+ let md='w',sel=months[months.length-1],jf='',sf='',W1=5,W2=5.5;
+ const skU={},nosOf=x=>{const n=skidNos(x);if(isFinite(n))return n;return NaN};
+ const slAll={};SLITS.forEach(t=>slAll[t.skid]=(slAll[t.skid]||0)+(+t.count||0));
+ SKIDS.forEach(x=>{let n=nosOf(x);if(!isFinite(n)||n<=0)n=slAll[x.no]||0;skU[x.no]={n:n,u:n>0?(+x.net||0)/n:0,known:isFinite(skidNos(x))}});
+ const jwc={},jmw=(job,spec)=>{const k=job+'|'+String(spec||'').toLowerCase();if(k in jwc)return jwc[k];const j=JM.find(x=>x.job===job&&String(x.spec).toLowerCase()===String(spec||'').toLowerCase())||JM.find(x=>x.job===job);return jwc[k]=j?{b:jmBody(j)||0,l:jmLid(j)||0,t:jmBot(j)||0}:null};
+ const compG=(w,c)=>{c=String(c||'').toUpperCase();return c.startsWith('BOD')?w.b:c.startsWith('LID')?w.l:c.startsWith('BOT')?w.t:w.b+w.l+w.t};
+ const miss=new Set();
+ const okJ=(job,spec)=>(!jf||job===jf)&&(!sf||spec===sf);
+ const calc=m=>{const o={rc:0,rk:0,uc:0,uk:0,dc:0,dk:0,sc:0,sk:0,jobs:{}},J=(j,s)=>o.jobs[j]||(o.jobs[j]={uk:0,dk:0,sc:0,sk:0,uc:0,dc:0});
+  SKIDS.forEach(x=>{if(/^INSTOCK/i.test(x.no||'')||(x.date||'').slice(0,7)!==m||!okJ(x.job,x.spec))return;o.rc+=skU[x.no].n;o.rk+=+x.net||0});
+  SLITS.forEach(t=>{if((t.date||'').slice(0,7)!==m)return;const k=SKIDS.find(x=>x.no===t.skid);if(!k)return;const j=slJ(t,k);if(!okJ(j.job,j.spec))return;const c=+t.count||0,kg=c*skU[k.no].u;o.uc+=c;o.uk+=kg;const q=J(j.job||'(no job)');q.uc+=c;q.uk+=kg});
+  OUT.forEach(r=>{if((r.date||'').slice(0,7)!==m||!okJ(r.job,r.spec))return;const q=+r.qty||0,w=jmw(r.job,r.spec),kg=w?q*(w.b+w.l+w.t)/1000:0;if(!w||!(w.b+w.l+w.t))miss.add(r.job);o.dc+=q;o.dk+=kg;const z=J(r.job||'(no job)');z.dc+=q;z.dk+=kg});
+  PROD.forEach(r=>{const sc=+r.scrap||0;if(!sc||(r.date||'').slice(0,7)!==m||!okJ(r.job,r.spec))return;const w=jmw(r.job,r.spec),g=w?compG(w,r.comp):0;if(!g)miss.add(r.job);o.sc+=sc;o.sk+=sc*g/1000;const z=J(r.job||'(no job)');z.sc+=sc;z.sk+=sc*g/1000});
+  const en=m+'-31',sl={};SLITS.forEach(t=>{if(t.date<=en)sl[t.skid]=(sl[t.skid]||0)+(+t.count||0)});o.cc=0;o.ck=0;SKIDS.forEach(x=>{if((x.date||'')>en||!okJ(x.job,x.spec))return;const q=skU[x.no],left=Math.max(0,q.n-(sl[x.no]||0));o.cc+=left;o.ck+=left*q.u});
+  o.df=o.uk-o.dk-o.sk;return o};
+ const st=p=>(p=Math.abs(p))>W2?'<span class="tg2 bd">Check</span>':p>W1?'<span class="tg2 wn">Watch</span>':'<span class="tg2 ok">OK</span>';
+ const sh=(n,l,c,v,tot)=>`<div class="pqfl"><div class="h"><span>${l}</span><b>${fN(v)} · ${tot>0?(v/tot*100).toFixed(1):'0.0'}%</b></div><div class="bb"><div style="width:${tot>0?Math.min(100,Math.max(0,v/tot*100)):0}%;background:${c}"></div></div></div>`;
+ let last=[];
+ const draw=()=>{miss.clear();const w=md==='w',fm=$('#pqf').value||months[0],tm=$('#pqt').value||months[months.length-1],ms=months.filter(m=>m>=fm&&m<=tm);
+  if(!ms.includes(sel))sel=ms[ms.length-1]||sel;
+  const D=ms.map(m=>({m,...calc(m)})),LD=D[D.length-1]||{cc:0,ck:0},T=D.reduce((a,d)=>({cc:LD.cc,ck:LD.ck,rc:a.rc+d.rc,rk:a.rk+d.rk,uc:a.uc+d.uc,uk:a.uk+d.uk,dc:a.dc+d.dc,dk:a.dk+d.dk,sc:a.sc+d.sc,sk:a.sk+d.sk,df:a.df+d.df}),{rc:0,rk:0,uc:0,uk:0,dc:0,dk:0,sc:0,sk:0,df:0});
+  const pc=(d,u)=>u>0?d/u*100:0,V=(d,c,k)=>w?d[k]:d[c],U=w?' kg':'';
+  const kx=[['📥','Skid received',fN(V(T,'rc','rk'))+(w?' <small>kg</small>':' <small>sheets</small>')],['🏭','Skid used',fN(V(T,'uc','uk'))+(w?' <small>kg</small>':' <small>sheets</small>')],['🗃️','In stock (closing)',fN(V(T,'cc','ck'))+(w?' <small>kg</small>':' <small>sheets</small>')],['📤','Dispatched',fN(V(T,'dc','dk'))+(w?' <small>kg</small>':' <small>cans</small>')],['♻️','Scrap',fN(V(T,'sc','sk'))+(w?' <small>kg</small>':' <small>pcs</small>')],['⚖️','Difference'+(w?' · '+pc(T.df,T.uk).toFixed(1)+'%':''),w?fN(T.df)+' <small>kg</small>':'<small>weight view</small>']];
+  $('#pqk').innerHTML=kx.map(x=>`<div class="pqb"><i>${x[0]}</i><div><span>${x[1]}</span><b>${x[2]}</b></div></div>`).join('');
+  const mx=Math.max(1,...D.map(d=>Math.max(d.rk,d.uk,d.dk,d.sk,d.df))),sc=140/mx,SR=[['rk','#7f97c9','Received'],['uk','#5f8fe0','Used'],['dk','#3b8ef0','Dispatched'],['sk','#f08a3c','Scrap'],['df','#2fd0a8','Difference']];
+  $('#pqch').innerHTML=D.map(d=>`<div class="pqcol" data-m="${d.m}" style="opacity:${d.m===sel?1:.72}"><div class="pqgp">${SR.map(([k,c,l])=>{const v=Math.max(0,d[k]);return `<div class="pqbr" title="${l} ${fN(d[k])} kg"><em>${v>=1000?(v/1000).toFixed(1)+'k':fN(v)}</em><div style="height:${Math.max(v>0?2:0,Math.round(v*sc))}px;background:${c}"></div></div>`}).join('')}</div><div style="margin-top:5px;font-size:12px;color:${d.m===sel?'#f2c14e':'#9db8e8'};font-weight:${d.m===sel?600:400}">${mname(d.m).replace(' 20',' ')}</div></div>`).join('');
+  const tot=T.rk||Math.max(T.uk,1);
+  $('#pqfl').innerHTML=sh(0,'Received','#7f97c9',T.rk,tot)+sh(0,'Used','#5f8fe0',T.uk,tot)+sh(0,'Dispatched','#3b8ef0',T.dk,tot)+sh(0,'Scrap','#f08a3c',T.sk,tot)+sh(0,'Difference','#2fd0a8',T.df,tot)+sh(0,'In stock (closing)','#9a8fe0',T.ck,tot);
+  const rows=D.map(d=>{const p=pc(d.df,d.uk);return `<tr class="pm ${d.m===sel?'sel':''}" data-m="${d.m}"><td>${mname(d.m)}</td><td>${fN(V(d,'rc','rk'))}</td><td>${fN(V(d,'uc','uk'))}</td><td>${fN(V(d,'cc','ck'))}</td><td>${fN(V(d,'dc','dk'))}</td><td>${fN(V(d,'sc','sk'))}</td><td class="gd ${d.df<0?'ng':''}">${w?fN(d.df):'—'}</td><td>${w?p.toFixed(1)+'%':'—'}</td><td>${w&&d.uk>0?st(p):''}</td></tr>`}).join('')+`<tr class="t"><td>Total</td><td>${fN(V(T,'rc','rk'))}</td><td>${fN(V(T,'uc','uk'))}</td><td>${fN(V(T,'cc','ck'))}</td><td>${fN(V(T,'dc','dk'))}</td><td>${fN(V(T,'sc','sk'))}</td><td class="gd">${w?fN(T.df):'—'}</td><td>${w?pc(T.df,T.uk).toFixed(1)+'%':'—'}</td><td>${w&&T.uk>0?st(pc(T.df,T.uk)):''}</td></tr>`;
+  $('#pqtb').innerHTML=rows;
+  const sd=D.find(d=>d.m===sel)||D[D.length-1],JL=Object.entries(sd?sd.jobs:{}).sort((a,b)=>b[1].uk-a[1].uk);
+  $('#pqjt').textContent=sd?mname(sd.m):'';
+  $('#pqjb').innerHTML=JL.map(([j,q])=>{const df=q.uk-q.dk-q.sk;return `<tr><td>${esc(j)}</td><td>${fN(w?q.uk:q.uc)}</td><td>${fN(w?q.dk:q.dc)}</td><td>${fN(q.sc)}</td><td>${fN(q.sk)}</td><td class="gd ${df<0?'ng':''}">${w?fN(df):'—'}</td><td>${w?(q.uk>0?(df/q.uk*100).toFixed(1)+'%':'—'):'—'}</td></tr>`}).join('')||'<tr><td colspan="7">No entries in this month</td></tr>';
+  // stock ledger by job for the selected month (Opening / Production / Dispatch / Closing, same ledger as the Daily report)
+  const from=dayBefore(sel+'-01'),to=sel+'-31',ks=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf));
+  const lg=ks.map(b=>{const op=canClose(b.job,b.spec,from),pr=sumA(canProd(b.job,b.spec,from,to),r=>r.actual),dp=dispQ(b.job,b.spec,from,to);return {b,op,pr,dp,cl:op+pr-dp,st:op+pr<dp?'E':dp===op+pr?'D':'S'}}).filter(x=>x.pr||x.dp);
+  $('#pqlt').textContent=mname(sel);
+  $('#pqlg').innerHTML=lg.map(x=>`<tr><td>${rid(x.b)}</td><td>${esc(x.b.job)}</td><td>${esc(x.b.spec)}</td><td>${fN(x.op)}</td><td>${fN(x.pr)}</td><td>${fN(x.dp)}</td><td><b>${fN(x.cl)}</b></td><td>${x.st==='E'?'<span class="tg2 bd">Error - dispatch above stock</span>':x.st==='D'?'<span class="tg2 ok">Dispatched</span>':'<span class="tg2 wn">In stock</span>'}</td></tr>`).join('')||'<tr><td colspan="8">No production or dispatch in this month</td></tr>';
+  $('#pqw').innerHTML=miss.size?'⚠ Job Master weight missing for: '+[...miss].map(esc).join(', ')+'. Their dispatch or scrap weight shows 0 until Quality completes it.':'';
+  $('#pqn').textContent=(w?'Weight in kg. ':'Count view: sheets for skids, cans for dispatch, pieces for scrap. Difference needs weight, so it shows in the Weight view. ')+'Difference = Used − Dispatched − Scrap. In stock = unused skid stock at the end of the month, including the opening skids. Used = sheets slit × single sheet weight. Dispatched kg = cans × (body + lid + bottom) weight from Job Master. Scrap kg = scrap count in the production sheet × that job\u2019s component weight. Status: OK up to '+W1+'%, Watch up to '+W2+'%, Check above.';
+  document.querySelectorAll('#main [data-m]').forEach(e=>e.onclick=()=>{sel=e.dataset.m;draw()});
+  document.getElementById('pqbc').className=w?'':'on';document.getElementById('pqbw').className=w?'on':'';
+  last=[['Month','Received','Used','In stock (closing)','Dispatched','Scrap','Difference kg','Diff %']].concat(D.map(d=>[d.m,V(d,'rc','rk'),V(d,'uc','uk'),V(d,'cc','ck'),V(d,'dc','dk'),V(d,'sc','sk'),Math.round(d.df),pc(d.df,d.uk).toFixed(1)])).concat([['Job-wise '+(sd?sd.m:''),'Used kg','Dispatched kg','Scrap count','Scrap kg','Difference kg']]).concat(JL.map(([j,q])=>[j,Math.round(q.uk),Math.round(q.dk),q.sc,Math.round(q.sk),Math.round(q.uk-q.dk-q.sk)]))};
+ const mo=a=>months.map(m=>`<option value="${m}" ${m===a?'selected':''}>${mname(m)}</option>`).join('');
+ $('#main').innerHTML=`<div class="pq"><div class="pqt"><div><h1>⚖️ Stock Analysis</h1><div class="pqs">Month on month · skid received, used, dispatched, scrap and difference</div></div>
+  <div class="pqf"><label class="pql">From<select id="pqf">${mo(months[0])}</select></label><label class="pql">To<select id="pqt">${mo(months[months.length-1])}</select></label><label class="pql">Job<select id="pqj">${selOpts(jmJobs(),'All jobs')}</select></label><label class="pql">Spec<select id="pqs">${selOpts(jmSpecs(''),'All specs')}</select></label>
+  <label class="pql">Watch %<input id="pqw1" type="number" step="0.1" value="${W1}"></label><label class="pql">Check %<input id="pqw2" type="number" step="0.1" value="${W2}"></label>
+  <span class="pqg" style="align-self:flex-end"><button id="pqbc">Count</button><button id="pqbw" class="on">Weight</button></span><button class="pqx" id="pqe" style="align-self:flex-end">⬇ Export</button></div></div>
+  <div class="pqk" id="pqk"></div>
+  <div class="pq2"><div class="pqc"><h3>📊 Month on month <small>(kg)</small></h3><div class="pqlg"><span><i style="background:#7f97c9"></i>Received</span><span><i style="background:#5f8fe0"></i>Used</span><span><i style="background:#3b8ef0"></i>Dispatched</span><span><i style="background:#f08a3c"></i>Scrap</span><span><i style="background:#2fd0a8"></i>Difference</span></div><div class="pqcols" id="pqch"></div></div>
+  <div class="pqc"><h3>🔄 Material flow <small>(kg, % of received)</small></h3><div id="pqfl"></div></div></div>
+  <div class="pqc"><h3>🗓️ Month table <small>(click a month)</small></h3><div style="overflow-x:auto"><table><thead><tr><th>Month</th><th>📥 Received</th><th>🏭 Used</th><th>🗃️ In stock (closing)</th><th>📤 Dispatched</th><th>♻️ Scrap</th><th>Difference</th><th>Diff %</th><th>Status</th></tr></thead><tbody id="pqtb"></tbody></table></div></div>
+  <div class="pqc"><h3>🧩 Job-wise · <span id="pqjt"></span></h3><div style="overflow-x:auto"><table><thead><tr><th>Job</th><th>Used</th><th>Dispatched</th><th>Scrap count</th><th>Scrap kg</th><th>Difference kg</th><th>Diff %</th></tr></thead><tbody id="pqjb"></tbody></table></div></div>
+  <div class="pqc"><h3>📦 Stock by job · <span id="pqlt"></span> <small>(Opening + Production − Dispatch = Closing)</small></h3><div style="overflow-x:auto"><table class="l3"><thead><tr><th>Job ID</th><th>Job Name</th><th>Job Spec</th><th>Opening</th><th>Production</th><th>Dispatch</th><th>Closing</th><th>Status</th></tr></thead><tbody id="pqlg"></tbody></table></div></div>
+  <div class="pqw" id="pqw"></div><div class="pqn" id="pqn"></div></div>`;
+ ['pqf','pqt'].forEach(i=>$('#'+i).onchange=draw);
+ $('#pqj').onchange=()=>{jf=$('#pqj').value;$('#pqs').innerHTML=selOpts(jmSpecs(jf),'All specs');sf='';draw()};$('#pqs').onchange=()=>{sf=$('#pqs').value;draw()};
+ $('#pqw1').oninput=()=>{W1=+$('#pqw1').value||0;draw()};$('#pqw2').oninput=()=>{W2=+$('#pqw2').value||0;draw()};
+ $('#pqbc').onclick=()=>{md='c';draw()};$('#pqbw').onclick=()=>{md='w';draw()};$('#pqe').onclick=()=>dlcsv('Stock_Analysis',last);
+ draw()};
 /* 8 Box Register */
 VIEWS.boxreg=()=>rep('Box Register','One row per dispatch line. Boxes × Qty per box is checked against the dispatch quantity. Mismatches come first. A matching row opens to its box-by-box list.',
  monSel(OUT)+fl('v','Vendor',selOpts(uniq(OUT,o=>o.vendor),'All vendors')),
@@ -2101,7 +2180,7 @@ VIEWS.status=async()=>{
  const bars=days.map((d,i)=>`<div class="cc" title="${d} · expected ${num(E[i])} · dispatch ${num(D[i])}"><div class="cb"><i style="height:${E[i]/M*100}%;background:#3b82f6"></i><i style="height:${D[i]/M*100}%;background:#2dd4bf"></i></div><span>${(!isM||i%2===0||days.length<=16)?d.slice(8):''}</span></div>`).join('');
  const chart=`<div class="chw"><span class="mx">${num(M)}</span>${bars}</div><div class="dsl"><b style="background:#3b82f6"></b>Expected production (Slitting body count)<b style="background:#2dd4bf"></b>Dispatch (Outward)</div>`;
  const byJ={};const jg=j=>byJ[j]||(byJ[j]={p:0,e:0,d:0,o:0});const st0=isM?P.m+'-01':P.d,en0=isM?P.m+'-31':P.d,pv=dayBefore(st0);
- /* Opening / Production / Dispatch / Closing follow the PMS stock ledger (same as Production vs Dispatch): Opening = 1 Jul 2026 base + Production - Dispatch up to the day before the period */
+ /* Opening / Production / Dispatch / Closing follow the PMS stock ledger (same as Stock Analysis): Opening = 1 Jul 2026 base + Production - Dispatch up to the day before the period */
  jobsOf().forEach(b=>{const g=jg(b.job);g.o+=canClose(b.job,b.spec,pv);g.p+=sumA(canProd(b.job,b.spec,pv,en0),r=>r.actual);g.d+=dispQ(b.job,b.spec,pv,en0)});
  SLITS.forEach(r=>{if(!r.job||!inP(r.date))return;const k=SKIDS.find(x=>x.no===r.skid);if(k)jg(r.job).e+=slitCalc(r,k).exp});
  const top=Object.entries(byJ).sort((a,b)=>b[1].p-a[1].p||b[1].d-a[1].d).slice(0,6);
@@ -2112,8 +2191,8 @@ VIEWS.status=async()=>{
  <div class="dk">${KP.map(k=>`<div class="dkc" data-go="${k[0]}"><span class="dic">${k[1]}</span><div><span class="l">${k[4]}</span><b>${k[5]}</b><i>${k[6]}</i></div></div>`).join('')}</div>
  <div class="dg"><div class="dcard" style="flex:1.15"><h2>Needs attention <span class="tg">as on today</span></h2><div class="bd">${attn}${clear.length?`<div class="mut" style="margin-top:6px">All clear: ${clear.map(x=>esc(x.label)).join(' · ')}</div>`:''}</div></div>
  <div class="dcard" style="flex:1"><h2>Data entry · last entry <span class="tg">as on today</span></h2><div class="bd"><table>${ents}</table></div><div class="dsl">As on ${TODAY} · green = entered today or yesterday · amber from ${rv('data_log_amber_days')} days · red from ${rv('data_log_red_days')} days</div></div>
- <div class="dcard" style="flex:1"><h2>Expected Production vs Dispatch · ${isM?plab:'14 days to '+fdl(P.d)}</h2>${chart}</div>
- <div class="dcard" style="flex:.85"><h2>Top jobs · ${plab}</h2><div class="bd">${top.length?`<table class="tj"><tr class="th"><td></td><td class="n">Opening</td><td class="n">Dispatch</td><td class="n">Closing</td></tr>${top.map(([j,q])=>`<tr><td>${esc(j)}</td><td class="n">${num(q.o)}</td><td class="n">${num(q.d)}</td><td class="n ${q.o+q.p-q.d<0?'r':''}">${num(q.o+q.p-q.d)}</td></tr>`).join('')}</table><div class="dsl">Closing of a month = Opening of the next month · Same stock rule as Production vs Dispatch (Closing = Opening + Production − Dispatch)</div>`:'<div class="mut">Nothing entered in this period.</div>'}</div></div></div></div>`;
+ <div class="dcard" style="flex:1"><h2>Expected Stock Analysis · ${isM?plab:'14 days to '+fdl(P.d)}</h2>${chart}</div>
+ <div class="dcard" style="flex:.85"><h2>Top jobs · ${plab}</h2><div class="bd">${top.length?`<table class="tj"><tr class="th"><td></td><td class="n">Opening</td><td class="n">Dispatch</td><td class="n">Closing</td></tr>${top.map(([j,q])=>`<tr><td>${esc(j)}</td><td class="n">${num(q.o)}</td><td class="n">${num(q.d)}</td><td class="n ${q.o+q.p-q.d<0?'r':''}">${num(q.o+q.p-q.d)}</td></tr>`).join('')}</table><div class="dsl">Closing of a month = Opening of the next month · Same stock rule as Stock Analysis (Closing = Opening + Production − Dispatch)</div>`:'<div class="mut">Nothing entered in this period.</div>'}</div></div></div></div>`;
  document.querySelectorAll('#dpv button').forEach(b=>b.onclick=()=>{P.v=b.dataset.v;VIEWS.status()});
  if($('#dpm'))$('#dpm').onchange=()=>{if($('#dpm').value){P.m=$('#dpm').value;VIEWS.status()}};if($('#dpd'))$('#dpd').onchange=()=>{if($('#dpd').value){P.d=$('#dpd').value;VIEWS.status()}};
  $('#dpt').onclick=()=>{if(isM)P.m=TODAY.slice(0,7);else P.d=TODAY;VIEWS.status()};
