@@ -1187,7 +1187,8 @@ VIEWS.masters=async()=>{
  try{await mpxLoad()}catch(e){$('#main').innerHTML='<div class="card"><h2>MP Matrix</h2><div class="mut">'+esc(cleanErr(e.message||String(e)))+'</div></div>';return}
  const D={cells:{},prods:{},set:false},S=MPX.settings,fN=n=>Math.round(+n||0).toLocaleString('en-IN'),f2=n=>(+n||0).toFixed(2);
  const jobNames=Object.keys(MXID).sort();let q='';
- const taken=pid=>new Set(MPX.products.filter(p=>p.id!==pid&&p.job_id).map(p=>p.job_id));
+ const taken=pid=>{const t=new Set();MPX.products.filter(p=>p.id!==pid).forEach(p=>{if(p.job_id)t.add(p.job_id);(p.more_jobs||[]).forEach(j=>t.add(+j))});return t};
+ const jobById={};Object.keys(MXID).forEach(k=>jobById[MXID[k]]=k);
  $('#main').innerHTML=`<div class="dsh sk mx">
  <div class="pb"><label>View<span class="seg" id="mxs"><button type="button" data-m="c">Contract man power</button><button type="button" data-m="o">Onroll man power</button></span></label>
   <label>Contract salary ₹<input data-f="s" id="scs" type="number" value="${S.contract_salary}"></label><label>Onroll salary ₹<input data-f="s" id="sos" type="number" value="${S.onroll_salary}"></label><label>Incentive &amp; bonus %<input data-f="s" id="sin" type="number" step="0.5" value="${+(S.incentive_pct*100).toFixed(2)}"></label>
@@ -1205,7 +1206,7 @@ VIEWS.masters=async()=>{
   $('#mxk').innerHTML=[['🧩','Products',P.length],['🛠️','Operations',ops.length],['🔗','Linked to PMS jobs',lk],['⚠️','Not linked',P.length-lk]].map(([ic,l,n])=>`<div class="dkc"><span class="dic">${ic}</span><div><span class="l">${l}</span><b>${n}</b></div></div>`).join('');
   $('#mxo').innerHTML='';
   const hd=`<tr><th>OPERATION</th>${P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>
-   <tr><th style="top:auto;position:static;background:#0f2f66">PMS job link</th>${P.map(p=>{const t=taken(p.id);return `<th style="position:static;background:#0f2f66"><select data-f="lk" data-p="${p.id}"><option value="">not linked</option>${jobNames.map(j=>`<option value="${MXID[j]}" ${p.job_id===MXID[j]?'selected':''} ${t.has(MXID[j])?'disabled':''}>${esc(j)}</option>`).join('')}</select></th>`}).join('')}</tr>`;
+   <tr><th style="top:auto;position:static;background:#0f2f66">PMS job link</th>${P.map(p=>{const t=taken(p.id);return `<th style="position:static;background:#0f2f66"><select data-f="lk" data-p="${p.id}"><option value="">not linked</option>${jobNames.map(j=>`<option value="${MXID[j]}" ${p.job_id===MXID[j]?'selected':''} ${t.has(MXID[j])?'disabled':''}>${esc(j)}</option>`).join('')}</select><button type="button" class="mxmore" data-more="${p.id}" style="display:block;margin:3px auto 0;font-size:11px;padding:1px 6px">${(p.more_jobs||[]).length?'+ '+(p.more_jobs||[]).length+' more job(s)':'+ also feeds…'}</button></th>`}).join('')}</tr>`;
   let body='';const grp=(g,t)=>{body+=`<tr class="gh"><td colspan="${P.length+1}">${t}</td></tr>`;
    ops.filter(o=>o.grp===g).forEach(o=>{body+=`<tr data-o="${esc(o.name.toLowerCase())}"><td title="${esc(o.name)}">${esc(o.name)}</td>${P.map(p=>{const v=onr?onVal(p,o.name):cellVal(p,o);return `<td><input data-f="${onr?'on':'c'}" data-p="${p.id}" data-o="${o.id}" data-n="${esc(o.name)}" type="number" step="${onr?0.05:1}" placeholder="·" value="${v?v:''}" class="${v?'nz':''}"></td>`}).join('')}</tr>`})};
   grp('COMP','COMPONENTS');grp('LINE','LINE');
@@ -1231,8 +1232,12 @@ VIEWS.masters=async()=>{
     else if(f==='on'){p.onroll=p.onroll||{};if(v==null)delete p.onroll[i.dataset.n];else p.onroll[i.dataset.n]=v;dp(pid).onroll=p.onroll;i.classList.toggle('nz',v!=null)}
     else if(f==='out'){p.out=v;dp(pid).out=v}else if(f==='hrs'){p.hours=v||8;dp(pid).hours=v||8}
     else if(f==='ld'){p.loading=v;dp(pid).loading=v}else if(f==='tr'){p.transport=v;dp(pid).transport=v}
-    else if(f==='lk'){const jid=i.value?+i.value:null;p.job_id=jid;dp(pid).job_id=jid;draw();return}
+    else if(f==='lk'){const jid=i.value?+i.value:null;p.job_id=jid;dp(pid).job_id=jid;if(jid)p.more_jobs=(p.more_jobs||[]).filter(x=>+x!==jid);dp(pid).more_jobs=p.more_jobs||[];draw();return}
     upd()}});
+  document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const pid=+b.dataset.more,p=MPX.products.find(x=>x.id===pid),t=taken(pid),cur=new Set((p.more_jobs||[]).map(Number));
+   const m=modal(`<h3 style="margin:0 0 6px">${esc(p.name)} also feeds these PMS jobs</h3><div class="mut" style="margin-bottom8px;margin-bottom:8px">Tick every other job that runs with this man power. Jobs already used by another product are greyed. Saving copies the target and man power to all linked jobs.</div><div style="max-height:46vh;overflow:auto">${jobNames.filter(j=>MXID[j]!==p.job_id).map(j=>`<label style="display:block;padding:2px 0;${t.has(MXID[j])?'opacity:.4':''}"><input type="checkbox" data-j2="${MXID[j]}" ${cur.has(MXID[j])?'checked':''} ${t.has(MXID[j])?'disabled':''}> ${esc(j)}</label>`).join('')}</div><div style="margin-top:10px;text-align:right"><button type="button" id="mmok">Done</button> <button type="button" id="mmx">Cancel</button></div>`);
+   m.querySelector('#mmx').onclick=()=>m.remove();
+   m.querySelector('#mmok').onclick=()=>{const v=[...m.querySelectorAll('[data-j2]:checked')].map(c=>+c.dataset.j2);p.more_jobs=v;dp(pid).more_jobs=v;m.remove();draw()}});
   document.querySelectorAll('[data-f="ov"]').forEach(i=>i.onchange=()=>{S.overhead[i.dataset.k]=+i.value||0;D.set=true;upd()});
  };
  ['scs','sos','sin'].forEach(id=>$('#'+id).oninput=()=>{S.contract_salary=+$('#scs').value||0;S.onroll_salary=+$('#sos').value||0;S.incentive_pct=(+$('#sin').value||0)/100;D.set=true;upd()});
@@ -1307,7 +1312,7 @@ VIEWS.rcpt=async()=>{
 /* ---------------- Man Power Matrix (editable master; drives Expected MP and efficiency) ---------------- */
 VIEWS.rjobs=async()=>{
  try{await mpxLoad()}catch(e){}
- const LNK={};((MPX&&MPX.products)||[]).forEach(p=>{if(p.job_id)LNK[p.job_id]=p.name});
+ const LNK={};((MPX&&MPX.products)||[]).forEach(p=>{if(p.job_id)LNK[p.job_id]=p.name;(p.more_jobs||[]).forEach(j=>LNK[+j]=p.name)});
  const jobsInMaster=[...new Set(JM.map(j=>j.job.toUpperCase()))];
  const rows=()=>[...new Set(Object.keys(MM).concat(Object.keys(MMC)).concat(jobsInMaster))].map(k=>({job:k,t:MM[k]?MM[k][0]:null,mp:MM[k]?MM[k][1]:null})).sort((a,b)=>a.job.localeCompare(b.job));
  skCss();mxCss();$('#main').innerHTML=`<div class="dsh sk mx rj"><div class="sk4" id="k"></div><div class="dcard"><h2>Jobs (Target &amp; Man power)</h2><div class="mut" style="margin-bottom:8px">Target per 8 hours and CAN man power come from the <b>MP Matrix</b> (Settings) for every job that is linked to a matrix product; they cannot be typed here. Body, Lid and Bottom man power can still be set separately (the CAN total is then their sum); left blank, the CAN man power is split over the job's components, and any odd extra goes to Body first, then Lid. Production uses it: <b>Expected MP = MP ÷ Target × Actual production × (8 ÷ Hours)</b> and <b>Efficiency = Expected MP ÷ Man power consumed</b>.</div>
