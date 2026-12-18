@@ -1160,7 +1160,8 @@ const mpxCalc=(p,S)=>{S=S||MPX.settings;let comp=0,line=0,onr=0;const on=p.onrol
  MPX.ops.forEach(o=>{const v=+MPX.cell[p.id+'|'+o.id]||0;if(o.grp==='COMP')comp+=v;else line+=v;onr+=+on[o.name]||0});
  Object.keys(ov).forEach(k=>{onr+=(on[k]!=null&&on[k]!==''?+on[k]:+ov[k])||0});
  const tot=comp+line,out=+p.out||0,hrs=+p.hours||8,cs=+S.contract_salary||0,os=+S.onroll_salary||0,mc=tot*cs,oc=onr*os;
- return {comp,line,tot,onr,out,hrs,ph:out/hrs,mc,oc,cpt:out?mc/out:0}};
+ const lq=+p.lotqty||(((+p.loading||0)||(+p.transport||0))?out:0),ldT=lq?(+p.loading||0)/lq:0,trT=lq?(+p.transport||0)/lq:0;
+ return {comp,line,tot,onr,out,hrs,ph:out/hrs,mc,oc,cpt:out?mc/out:0,lq,ldT,trT,lt:ldT+trT}};
 function mxCss(){if(document.getElementById('mxcss'))return;const st=document.createElement('style');st.id='mxcss';st.textContent=`
 .dsh.mx{height:auto;min-height:0}.dsh.mx .gw{overflow:auto;max-height:calc(100vh - 330px);border-radius:10px;border:1px solid #1d4a94}
 .dsh.mx .pb{gap:8px 12px}.dsh.mx .pb label{white-space:nowrap;gap:6px}.dsh.mx .pb input{width:78px}.dsh.mx .pb input.sr{width:150px}
@@ -1218,8 +1219,8 @@ VIEWS.masters=async()=>{
   body+=row('cs mx1','Components total',p=>c(p).comp)+row('cs mx2','Line man power',p=>c(p).line)+row('tt mx3','Total man power (contract)',p=>c(p).tot)+row('cs mx4','Onroll + overhead man power',p=>+c(p).onr.toFixed(2))
    +`<tr class="cs"><td>Per day output</td>${P.map(p=>`<td>${inp('out',p,p.out)}</td>`).join('')}</tr><tr class="cs"><td>Running hours</td>${P.map(p=>`<td>${inp('hrs',p,p.hours)}</td>`).join('')}</tr>`
    +row('cs mx5','Per hour output',p=>fN(c(p).ph))
-   +`<tr class="cs"><td>Loading cost ₹ / day</td>${P.map(p=>`<td>${inp('ld',p,p.loading)}</td>`).join('')}</tr><tr class="cs"><td>Transport cost ₹ / day</td>${P.map(p=>`<td>${inp('tr',p,p.transport)}</td>`).join('')}</tr>`
-   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Cost per tin ₹ (man power)',p=>f2(c(p).cpt));
+   +`<tr class="cs"><td>Transport · lot quantity (cans)</td>${P.map(p=>`<td>${inp('lq',p,p.lotqty)}</td>`).join('')}</tr><tr class="cs"><td>Transport charge ₹ / lot</td>${P.map(p=>`<td>${inp('tr',p,p.transport)}</td>`).join('')}</tr><tr class="cs"><td>Loading charge ₹ / lot</td>${P.map(p=>`<td>${inp('ld',p,p.loading)}</td>`).join('')}</tr>`
+   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Cost per tin ₹ (man power)',p=>f2(c(p).cpt))+row('cp mx7','Transport + loading ₹ / tin',p=>c(p).lt?f2(c(p).lt):'');
   $('#mxg').innerHTML=`<table class="mxt">${hd}${body}</table>`;$('#mxtag').textContent=P.length+' products · '+ops.length+' operations';
   filt();wire();gateView()};
  const filt=()=>{document.querySelectorAll('#mxg tr[data-o]').forEach(r=>r.classList.toggle('hid',!!q&&!r.dataset.o.includes(q)))};
@@ -1231,7 +1232,7 @@ VIEWS.masters=async()=>{
     if(f==='c'){const o=+i.dataset.o;MPX.cell[pid+'|'+o]=v||0;D.cells[pid+'|'+o]={product_id:pid,op_id:o,mp:v||0};i.classList.toggle('nz',!!v)}
     else if(f==='on'){p.onroll=p.onroll||{};if(v==null)delete p.onroll[i.dataset.n];else p.onroll[i.dataset.n]=v;dp(pid).onroll=p.onroll;i.classList.toggle('nz',v!=null)}
     else if(f==='out'){p.out=v;dp(pid).out=v}else if(f==='hrs'){p.hours=v||8;dp(pid).hours=v||8}
-    else if(f==='ld'){p.loading=v;dp(pid).loading=v}else if(f==='tr'){p.transport=v;dp(pid).transport=v}
+    else if(f==='lq'){p.lotqty=v;dp(pid).lotqty=v}else if(f==='ld'){p.loading=v;dp(pid).loading=v}else if(f==='tr'){p.transport=v;dp(pid).transport=v}
     else if(f==='lk'){const jid=i.value?+i.value:null;p.job_id=jid;dp(pid).job_id=jid;if(jid)p.more_jobs=(p.more_jobs||[]).filter(x=>+x!==jid);dp(pid).more_jobs=p.more_jobs||[];draw();return}
     upd()}});
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const pid=+b.dataset.more,p=MPX.products.find(x=>x.id===pid),t=taken(pid),cur=new Set((p.more_jobs||[]).map(Number));
@@ -1251,7 +1252,7 @@ VIEWS.masters=async()=>{
   const {data,error}=await R('mpx_save',{p});if(error)return toast(cleanErr(error.message),true);
   toast('Saved'+(data&&data.synced_jobs?' · '+data.synced_jobs+' job standard(s) updated':''));await hydrate();VIEWS.masters()};
  $('#ex').onclick=()=>{const P=MPX.products,rows=[['Operation'].concat(P.map(p=>p.name))];MPX.ops.forEach(o=>rows.push([o.name].concat(P.map(p=>cellVal(p,o)||0))));
-  const t=P.map(p=>mpxCalc(p));rows.push(['Total man power'].concat(t.map(x=>x.tot)),['Per day output'].concat(P.map(p=>p.out||'')),['Running hours'].concat(P.map(p=>p.hours)),['Man power cost / day'].concat(t.map(x=>Math.round(x.mc))),['Cost per tin'].concat(t.map(x=>x.cpt.toFixed(2))));dlcsv('MP_Matrix.csv',rows)};
+  const t=P.map(p=>mpxCalc(p));rows.push(['Total man power'].concat(t.map(x=>x.tot)),['Per day output'].concat(P.map(p=>p.out||'')),['Running hours'].concat(P.map(p=>p.hours)),['Man power cost / day'].concat(t.map(x=>Math.round(x.mc))),['Cost per tin'].concat(t.map(x=>x.cpt.toFixed(2))),['Transport lot quantity'].concat(P.map(p=>p.lotqty||'')),['Transport charge / lot'].concat(P.map(p=>p.transport||'')),['Loading charge / lot'].concat(P.map(p=>p.loading||'')),['Transport + loading / tin'].concat(t.map(x=>x.lt?x.lt.toFixed(2):'')));dlcsv('MP_Matrix.csv',rows)};
  draw()};
 
 /* ---------------- Cost / Tin Target (report): cost per tin worked out from the MP Matrix; salary, loading, transport and incentive can be changed here to try out a target ---------------- */
@@ -1264,13 +1265,14 @@ VIEWS.rcpt=async()=>{
  if(!P.find(p=>p.name===CPT_SEL))CPT_SEL=(P.find(p=>p.name.startsWith('Rect Frame'))||P[0]||{}).name||'';
  $('#main').innerHTML=`<div class="dsh sk mx cpt">
  <div class="pb"><label>Job / Product<select id="cp" style="max-width:260px">${P.map(p=>`<option ${p.name===CPT_SEL?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
-  <label>Salary · Contract ₹<input id="cs" type="number"></label><label>Salary · Onroll ₹<input id="os" type="number"></label><label>Loading ₹ / day<input id="ld" type="number"></label><label>Transport ₹ / day<input id="tr" type="number"></label><label>Incentive &amp; bonus %<input id="ic" type="number" step="0.5"></label>
+  <label>Salary · Contract ₹<input id="cs" type="number"></label><label>Salary · Onroll ₹<input id="os" type="number"></label><label>Incentive &amp; bonus %<input id="ic" type="number" step="0.5"></label>
   <button class="b l" id="rs">Reset to saved</button><button class="b l" id="ex" style="margin-left:auto">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></div>
  <div class="sk4 cptk" id="ck"></div>
+ <div class="dcard cptr"><h2>🚚 Transport details <span class="tg">per lot · cost per can = charge ÷ lot quantity</span></h2><div class="trg"><div class="tri"><label>Lot quantity (cans)<input id="lq" type="number" placeholder="e.g. 90000"></label><label>Transport charge ₹<input id="tr" type="number" placeholder="e.g. 14000"></label><label>Loading charge ₹<input id="ld" type="number" placeholder="e.g. 4000"></label></div><div class="trr" id="trr"></div></div></div>
  <div class="cg"><div class="cl"><div class="dcard"><h2>Cost per tin build-up</h2><div id="cb"></div></div><div class="dcard" style="margin-top:12px"><h2>Operation-wise cost <span class="tg" id="ct"></span></h2><div class="bd" id="co"></div></div></div>
  <div class="dcard"><h2>Man power cost per tin · all products <span class="tg">at contract salary</span></h2><div class="bd cpc" id="cc"></div></div></div></div>`;
  if(!document.getElementById('cptcss')){const st=document.createElement('style');st.id='cptcss';st.textContent=`
-.dsh.cpt .cg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}.dsh.cpt .pb input{width:84px}
+.dsh.cpt .cptr .trg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr);gap:16px;align-items:stretch}.dsh.cpt .cptr .tri{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.dsh.cpt .cptr .tri label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#9db8e8}.dsh.cpt .cptr .tri input{width:100%;height:36px;font-size:15px;text-align:right}.dsh.cpt .cptr .trr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.dsh.cpt .cptr .trr div{border:1px solid #1d4a94;background:#0a2250;padding:8px 10px;display:flex;flex-direction:column;justify-content:center}.dsh.cpt .cptr .trr span{font-size:11px;color:#9db8e8}.dsh.cpt .cptr .trr b{font-size:20px;color:#f0cf6a;font-weight:700}.dsh.cpt .cptr .trr i{font-style:normal;font-size:11px;color:#7f97c9}.dsh.cpt .cptr .trr div.tt{border-color:#f0cf6a}.dsh.cpt .cptr{margin:12px 0}@media(max-width:1100px){.dsh.cpt .cptr .trg{grid-template-columns:1fr}}.dsh.cpt .cg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}.dsh.cpt .pb input{width:84px}
 .dsh.cpt .cptk{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}.dsh.cpt .cptk .dkc{width:auto;justify-content:center;text-align:center;cursor:default}.dsh.cpt .cptk .dkc b{color:#f0cf6a;font-size:25px}.dsh.cpt .cptk .dkc i{color:#9db8e8;font-style:normal;font-size:11px;display:block}
 .dsh.cpt .cptk .dkc.big{border-color:#f0cf6a;box-shadow:0 0 16px rgba(240,207,106,.4);background:linear-gradient(145deg,#1b4a96,#0b2250)}.dsh.cpt .cptk .dkc.big b{color:#ffe08a;font-size:30px}.dsh.cpt .cptk .dkc.big .l{color:#f0cf6a;font-weight:700}
 .dsh.cpt .sg{display:flex;height:26px;border-radius:9px;overflow:hidden;margin:4px 0 8px}.dsh.cpt .sg div{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#04122e;min-width:0;overflow:hidden}
@@ -1283,27 +1285,28 @@ VIEWS.rcpt=async()=>{
 `;document.head.appendChild(st)}
  let OV={},XR=()=>[];
  const cur=()=>P.find(p=>p.name===CPT_SEL);
- const setIn=()=>{const p=cur();$('#cs').value=S.contract_salary;$('#os').value=S.onroll_salary;$('#ld').value=p.loading??'';$('#tr').value=p.transport??'';$('#ic').value=+(S.incentive_pct*100).toFixed(2);OV={}};
+ const setIn=()=>{const p=cur();$('#cs').value=S.contract_salary;$('#os').value=S.onroll_salary;const lg=(+p.loading||0)||(+p.transport||0);$('#lq').value=p.lotqty??(lg?(+p.out||''):'');$('#ld').value=p.loading??'';$('#tr').value=p.transport??'';$('#ic').value=+(S.incentive_pct*100).toFixed(2);OV={}};
  const run=()=>{
-  const p=cur();if(!p)return;const cs=+$('#cs').value||0,os=+$('#os').value||0,ld=+$('#ld').value||0,tr=+$('#tr').value||0,inc=(+$('#ic').value||0)/100;
+  const p=cur();if(!p)return;const cs=+$('#cs').value||0,os=+$('#os').value||0,ld0=+$('#ld').value||0,tr0=+$('#tr').value||0,lq=+$('#lq').value||0,inc=(+$('#ic').value||0)/100;
   const out=+p.out||0,hrs=+p.hours||8,on=p.onroll||{},ov=S.overhead||{};
   const ops=[];MPX.ops.forEach(o=>{const c=+MPX.cell[p.id+'|'+o.id]||0,k='o:'+o.name,r=OV[k]!=null?OV[k]:(+on[o.name]||0);if(c||r)ops.push({k,n:o.name,c,r,oh:false})});
   Object.keys(ov).forEach(n=>{const k='o:'+n,r=OV[k]!=null?OV[k]:((on[n]!=null&&on[n]!==''?+on[n]:+ov[n])||0);ops.push({k,n,c:0,r,oh:true})});
-  const cmp=ops.reduce((t,x)=>t+x.c,0),omp=ops.reduce((t,x)=>t+x.r,0),cc=cmp*cs,oc=omp*os,mp=cc+oc,ic=inc*mp,tot=mp+ld+tr+ic,pt=x=>out?x/out:0;
+  const cmp=ops.reduce((t,x)=>t+x.c,0),omp=ops.reduce((t,x)=>t+x.r,0),cc=cmp*cs,oc=omp*os,mp=cc+oc,ic=inc*mp,ldT=lq?ld0/lq:0,trT=lq?tr0/lq:0,ld=ldT*out,tr=trT*out,tot=mp+ld+tr+ic,pt=x=>out?x/out:0;
   $('#ck').innerHTML=[['📦','Output per day',out?fN(out):'-',out?'cans · '+hrs+' h · '+fN(out/hrs)+' / hour':'set it in the MP Matrix',''],['👷','Man power',+(cmp+omp).toFixed(2),cmp+' contract + '+(+omp.toFixed(2))+' onroll',''],['💰','Total cost / day','₹'+fN(tot),'man power ₹'+fN(mp),''],['🎯','Man power cost / tin',out?'₹'+f2(pt(mp)):'-',out?'of ₹'+f2(pt(tot))+' total':'',''],['🏷️','COST PER TIN TARGET',out?'₹'+f2(pt(tot)):'-','all costs · per can','big']]
    .map(([ic2,l,v,sub,c])=>`<div class="dkc ${c}"><span class="dic">${ic2}</span><div><span class="l">${l}</span><b>${v}</b><i>${sub}</i></div></div>`).join('');
+  $('#trr').innerHTML=lq?`<div><span>Cans in lot</span><b>${fN(lq)}</b><i>${out?(lq/out).toFixed(2)+' days of output':''}</i></div><div><span>Transport / can</span><b>₹${(tr0/lq).toFixed(3)}</b><i>₹${fN(tr0)} ÷ ${fN(lq)}</i></div><div><span>Loading / can</span><b>₹${(ld0/lq).toFixed(3)}</b><i>₹${fN(ld0)} ÷ ${fN(lq)}</i></div><div class="tt"><span>Transport + loading / can</span><b>₹${((tr0+ld0)/lq).toFixed(3)}</b><i>₹${fN(tr0+ld0)} per lot</i></div>`:'<div style="grid-column:1/-1"><span>Enter the lot quantity, transport charge and loading charge to see the cost per can.</span></div>';
   const parts=[['Man power',mp,'#3a86ff'],['Loading',ld,'#fbbf24'],['Transport',tr,'#a78bfa'],['Incentive & bonus',ic,'#34d399']];
-  $('#cb').innerHTML=tot&&out?`<div class="sg">${parts.filter(x=>x[1]>0).map(x=>`<div style="width:${x[1]/tot*100}%;background:${x[2]}" title="${x[0]}">${(x[1]/tot*100).toFixed(0)}%</div>`).join('')}</div><div class="lg">${parts.map(x=>`<span><b style="background:${x[2]}"></b>${x[0]} · <em>₹${f2(pt(x[1]))}</em> (₹${fN(x[1])})</span>`).join('')}</div>`:'<div class="mut">Enter the output per day for this product in the MP Matrix to see the cost per tin.</div>';
+  $('#cb').innerHTML=tot&&out?`<div class="sg">${parts.filter(x=>x[1]>0).map(x=>`<div style="width:${x[1]/tot*100}%;background:${x[2]}" title="${x[0]}">${(x[1]/tot*100).toFixed(0)}%</div>`).join('')}</div><div class="lg">${parts.map(x=>`<span><b style="background:${x[2]}"></b>${x[0]} · <em>₹${f2(pt(x[1]))}</em> (₹${fN(x[1])} / day)</span>`).join('')}</div>`:'<div class="mut">Enter the output per day for this product in the MP Matrix to see the cost per tin.</div>';
   $('#ct').textContent=ops.length+' lines';
   $('#co').innerHTML=`<table class="skt"><thead><tr><th class="l">Operation</th><th>Contract MP</th><th>Onroll MP</th><th>Cost ₹ / day</th><th>₹ / tin</th></tr></thead><tbody>${ops.map(x=>`<tr><td class="l">${esc(x.n)}${x.oh?' <span class="mut">(manual entry)</span>':''}</td><td class="n">${x.c||'·'}</td><td class="n"><input data-k="${esc(x.k)}" type="number" step="0.05" value="${x.r||''}" placeholder="·"></td><td class="n">${fN(x.c*cs+x.r*os)}</td><td class="n">${out?f2((x.c*cs+x.r*os)/out):'-'}</td></tr>`).join('')||'<tr><td class="l" colspan="5">No man power entered for this product in the MP Matrix</td></tr>'}<tr class="tt"><td class="l">TOTAL MAN POWER</td><td class="n">${cmp}</td><td class="n">${+omp.toFixed(2)}</td><td class="n">${fN(mp)}</td><td class="n">${out?f2(pt(mp)):'-'}</td></tr></tbody></table>`;
   document.querySelectorAll('#co input').forEach(i=>i.onchange=()=>{OV[i.dataset.k]=i.value===''?0:+i.value;run()});
   const rk=P.map(q=>({n:q.name,v:mpxCalc(q,{...S,contract_salary:cs}).cpt})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v),mx=rk.length?rk[0].v:1;
   $('#cc').innerHTML=rk.map(x=>`<div class="cph${x.n===CPT_SEL?' sel':''}" data-n="${esc(x.n)}" title="Open this product"><span class="cpn" title="${esc(x.n)}">${esc(x.n)}</span><span class="cpt2"><i style="width:${x.v/mx*100}%"></i></span><b>₹${f2(x.v)}</b></div>`).join('')+`<div class="mut" style="margin-top:6px">Selected product in gold · ${rk.length} products with output set · click a bar to open it</div>`;
   document.querySelectorAll('#cc .cph').forEach(b=>b.onclick=()=>{CPT_SEL=b.dataset.n;$('#cp').value=CPT_SEL;setIn();run()});
-  XR=()=>[['Operation','Contract MP','Onroll MP','Cost / day','Per tin'],...ops.map(x=>[x.n,x.c,x.r,Math.round(x.c*cs+x.r*os),out?f2((x.c*cs+x.r*os)/out):'']),['TOTAL',cmp,omp,Math.round(mp),out?f2(pt(mp)):''],[],['Cost summary','','','Amount','Per tin'],['Manpower cost','','',Math.round(mp),out?f2(pt(mp)):''],['Loading','','',ld,out?f2(pt(ld)):''],['Transport','','',tr,out?f2(pt(tr)):''],['Incentive & bonus','','',Math.round(ic),out?f2(pt(ic)):''],['Total cost','','',Math.round(tot),out?f2(pt(tot)):'']];
+  XR=()=>[['Operation','Contract MP','Onroll MP','Cost / day','Per tin'],...ops.map(x=>[x.n,x.c,x.r,Math.round(x.c*cs+x.r*os),out?f2((x.c*cs+x.r*os)/out):'']),['TOTAL',cmp,omp,Math.round(mp),out?f2(pt(mp)):''],[],['Cost summary','','','Amount / day','Per tin'],['Manpower cost','','',Math.round(mp),out?f2(pt(mp)):''],['Loading','','',ld,out?f2(pt(ld)):''],['Transport','','',tr,out?f2(pt(tr)):''],['Incentive & bonus','','',Math.round(ic),out?f2(pt(ic)):''],['Total cost','','',Math.round(tot),out?f2(pt(tot)):'']];
  };
  $('#cp').onchange=()=>{CPT_SEL=$('#cp').value;setIn();run()};
- ['#cs','#os','#ld','#tr','#ic'].forEach(i=>$(i).oninput=run);
+ ['#cs','#os','#lq','#ld','#tr','#ic'].forEach(i=>$(i).oninput=run);
  $('#rs').onclick=()=>{setIn();run()};
  $('#ex').onclick=()=>dlcsv('Cost_per_Tin_'+CPT_SEL.replace(/[^A-Za-z0-9]+/g,'_')+'.csv',XR());
  $('#pr').onclick=()=>window.print();
