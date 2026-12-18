@@ -1484,14 +1484,68 @@ const mths=a=>uniq(a,x=>x.date.slice(0,7));
 const mname=m=>m?new Date(m+'-01').toLocaleString('en',{month:'short',year:'numeric'}).toUpperCase():'';
 const monSel=(a)=>fl('m','Month',`<option value="">All months</option>`+mths(a).map(x=>`<option value="${x}">${mname(x)}</option>`).join(''));
 
-/* 1 Skid details */
-VIEWS.skids=()=>rep('Skid details','Every skid from Inward with its status. Filter by Job, Spec, Vendor, Variant and month.',
- fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))+fl('v','Vendor',selOpts(uniq(SKIDS,x=>x.vendor),'All vendors'))+fl('a','Variant',selOpts(uniq(SKIDS,x=>x.variant),'All variants'))+monSel(SKIDS),
- ()=>{const f=(i,k)=>$(i).value,d=SKIDS.filter(x=>(!f('#j')||x.job===f('#j'))&&(!f('#s')||x.spec===f('#s'))&&(!f('#v')||x.vendor===f('#v'))&&(!f('#a')||x.variant===f('#a'))&&(!f('#m')||x.date.slice(0,7)===f('#m')));
-  const st=d.map(skidStatus),c=n=>st.filter(x=>x===n).length;
-  const rows=d.map((x,i)=>[x.no,x.date,esc(x.colour||''),esc(x.vendor),esc(x.variant),esc(x.shape||''),esc(x.job),esc(x.spec),x.comp,x.net,Math.round(skidNos(x)),slitUsed(x.no),Math.max(0,Math.round(skidLeft(x))),tg(st[i]==='Used'?'':st[i]==='WIP'?'warn':'ok',st[i])]);
-  const h=['Skid No','Date','Colour','Vendor','Variant','Shape','Job Name','Job Spec','Components','Net kg','Sheets','Slit','Left','Status'];
-  return {kp:[[d.length,'Total skids'],[c('Used'),'Used'],[c('Instock'),'Instock'],[c('WIP'),'WIP']],html:tbl(h,rows),csv:[h].concat(rows.map(r=>r.map(x=>String(x).replace(/<[^>]*>/g,''))))}});
+/* 1 Skid details - job-wise summary (no skid entries) in the Dashboard theme: filters on top, four centred boxes, job rows that expand to their specs */
+let SKX=new Set();
+VIEWS.skids=()=>{
+ if(!document.getElementById('skcss')){const st=document.createElement('style');st.id='skcss';st.textContent=`
+.dsh.sk{height:auto;min-height:0}
+.dsh.sk .pb{gap:8px 10px}.dsh.sk .pb label{gap:6px}.dsh.sk .pb select{padding:5px 8px;max-width:135px}.dsh.sk .pb .seg{margin:0}.dsh.sk .pb label{white-space:nowrap}
+.dsh.sk .sk4{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
+.dsh.sk .sk4 .dkc{width:250px;cursor:default;justify-content:center}.dsh.sk .sk4 .dkc:hover{transform:none;border-color:#2f6fd0}
+.dsh.sk .sk4 .dkc b{font-size:26px}.dsh.sk .sk4 .dic{width:44px;height:44px;font-size:23px}
+.dsh.sk .sk4 .u b{color:#9db8e8}.dsh.sk .sk4 .i b{color:#34d399}.dsh.sk .sk4 .w b{color:#fbbf24}
+.dsh.sk .dcard .bd{max-height:calc(100vh - 330px)}
+.dsh.sk .skt th{position:sticky;top:0;z-index:2;background:#0b2250;color:#9db8e8;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:7px 8px;border-bottom:1px solid #2f6fd0;text-align:right;white-space:nowrap}
+.dsh.sk .skt th.l{text-align:left}.dsh.sk .skt th.g{text-align:center;border-left:1px solid #1d4a94}.dsh.sk .skt thead tr:nth-child(2) th{top:29px;font-size:10px}
+.dsh.sk .skt td{padding:6px 8px;font-size:13px}.dsh.sk .skt td.n{width:auto;font-size:13px;font-weight:600}
+.dsh.sk .skt tr.jb td{background:rgba(255,255,255,.05)!important;font-weight:700;cursor:pointer}.dsh.sk .skt tr.jb:hover td{background:rgba(90,162,255,.16)!important}
+.dsh.sk .skt tr.sp td{font-size:12px;color:#c7d8f5}.dsh.sk .skt tr.sp td:first-child{padding-left:34px}.dsh.sk .skt tr.sp td.n{font-weight:500}
+.dsh.sk .skt tr.tt td{border-top:2px solid #5aa2ff;font-weight:800;color:#fff;background:#143a78!important;position:sticky;bottom:0;z-index:2}
+.dsh.sk .skt .ch{display:inline-block;width:16px;font-size:18px;line-height:14px;height:16px;font-weight:700;vertical-align:middle;color:#7fa6e8;transition:transform .15s}.dsh.sk .skt tr.jb.open .ch{transform:rotate(90deg)}
+.dsh.sk .skt td.u{color:#9db8e8}.dsh.sk .skt td.i{color:#34d399}.dsh.sk .skt td.w{color:#fbbf24}.dsh.sk .skt td.z{color:#5b78a8;font-weight:400}
+.dsh.sk .skt td.gl,.dsh.sk .skt th.gl{border-left:1px solid #1d4a94}
+.dsh.sk .bt{margin-left:auto;display:flex;gap:8px}`;document.head.appendChild(st)}
+ const fN=n=>Math.round(+n||0).toLocaleString('en-IN');
+ $('#main').innerHTML=`<div class="dsh sk">
+ <div class="pb"><label>Period<span class="seg" id="skseg"><button type="button" data-k="date">Date</button><button type="button" data-k="month">Month</button><button type="button" data-k="till" class="on">Till date</button></span><input type="hidden" id="skmode" value="till"></label>
+ <span id="skwm">${monSel(SKIDS)}</span><label id="skwd" style="display:none">Date<input type="date" id="skd" value="${TODAY}"></label><label id="skwt">Till date<input type="date" id="skt" value="${TODAY}"></label>
+ ${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}${fl('v','Vendor',selOpts(uniq(SKIDS,x=>x.vendor),'All vendors'))}${fl('a','Variant',selOpts(uniq(SKIDS,x=>x.variant),'All variants'))}
+ </div>
+ <div class="sk4" id="skk"></div>
+ <div class="dcard"><h2>Skid details <span class="tg" id="sktag"></span><span class="bt"><button class="b l" id="skea">Expand all</button><button class="b l" id="skca">Collapse all</button><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></h2><div class="bd" id="skb"></div></div></div>`;
+ let csv=[],keys=[];
+ const run=()=>{const md=$('#skmode').value,m=$('#m').value;
+  $('#skwm').style.display=md==='month'?'':'none';$('#skwd').style.display=md==='date'?'':'none';$('#skwt').style.display=md==='till'?'':'none';
+  document.querySelectorAll('#skseg button').forEach(b=>b.classList.toggle('on',b.dataset.k===md));
+  let inP,end,per;
+  if(md==='date'){const d=$('#skd').value||TODAY;inP=x=>x.date===d;end=d;per='Received on '+d}
+  else if(md==='month'){if(m){end=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);if(end>TODAY)end=TODAY;inP=x=>x.date.slice(0,7)===m;per='Received in '+mname(m)}else{inP=x=>x.date<=TODAY;end=TODAY;per='All months'}}
+  else{const t=$('#skt').value||TODAY;inP=x=>x.date<=t;end=t;per='Received up to '+t}
+  const used={};SLITS.forEach(t=>{if(t.date<=end)used[t.skid]=(used[t.skid]||0)+(+t.count||0)});
+  const stt=x=>{const u=used[x.no]||0;if(!u)return 'Instock';return (skidNos(x)-u)>THRESH?'WIP':'Used'};
+  const f=i=>$(i).value;
+  const d=SKIDS.filter(x=>inP(x)&&(!f('#j')||x.job===f('#j'))&&(!f('#s')||x.spec===f('#s'))&&(!f('#v')||x.vendor===f('#v'))&&(!f('#a')||x.variant===f('#a')));
+  const z=()=>({r:[0,0],u:[0,0],i:[0,0],w:[0,0]}),T=z(),J={};
+  d.forEach(x=>{const jn=x.job||'(no job)',jg=J[jn]||(J[jn]={job:jn,t:z(),S:{}}),sg=jg.S[x.spec||'']||(jg.S[x.spec||'']={spec:x.spec||'',t:z()}),s=stt(x),c=s==='Used'?'u':s==='WIP'?'w':'i',kg=+x.net||0;
+   [T,jg.t,sg.t].forEach(o=>{o.r[0]++;o.r[1]+=kg;o[c][0]++;o[c][1]+=kg})});
+  const JL=Object.values(J).sort((a,b)=>a.job.localeCompare(b.job));
+  const c2=(a,c,cls)=>`<td class="n ${cls||''} ${a[0]?c:'z'}">${a[0]?fN(a[0]):'-'}</td><td class="n ${a[0]?c:'z'}">${a[0]?fN(a[1]):'-'}</td>`;
+  const cells=t=>c2(t.r,'','gl')+c2(t.u,'u','gl')+c2(t.i,'i','gl')+c2(t.w,'w','gl');
+  keys=JL.map(g=>g.job);
+  $('#skk').innerHTML=[['🧱','Total received',T.r,''],['✅','Used',T.u,'u'],['📦','In stock',T.i,'i'],['⏳','WIP',T.w,'w']].map(([ic,l,a,c])=>`<div class="dkc ${c}"><span class="dic">${ic}</span><div><span class="l">${l} · skids</span><b>${fN(a[0])}</b><i>${fN(a[1])} kg net</i></div></div>`).join('');
+  $('#sktag').textContent=per+' · status as on '+end;
+  $('#skb').innerHTML=`<table class="skt"><thead><tr><th class="l" rowspan="2">Job Name / Job Spec</th><th class="g gl" colspan="2">Total received</th><th class="g gl" colspan="2">Used</th><th class="g gl" colspan="2">In stock</th><th class="g gl" colspan="2">WIP</th></tr><tr><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th></tr></thead><tbody>${JL.length?JL.map(g=>{const o=SKX.has(g.job),sp=Object.values(g.S).sort((a,b)=>a.spec.localeCompare(b.spec));return `<tr class="jb${o?' open':''}" data-j="${esc(g.job)}"><td><span class="ch">›</span>${esc(g.job)} <span class="tg">${sp.length} spec${sp.length>1?'s':''}</span></td>${cells(g.t)}</tr>`+sp.map(p=>`<tr class="sp" data-p="${esc(g.job)}" style="${o?'':'display:none'}"><td>${esc(p.spec||'-')}</td>${cells(p.t)}</tr>`).join('')}).join('')+`<tr class="tt"><td>TOTAL</td>${cells(T)}</tr>`:'<tr><td colspan="9" style="text-align:center;color:#9db8e8;padding:18px">No skids in this period</td></tr>'}</tbody></table><div class="dsl" style="margin-top:6px">${JL.length} jobs · WIP = more than ${THRESH} sheets left after slitting · Total received = Used + In stock + WIP</div>`;
+  const h=['Job Name','Job Spec','Received skids','Received kg','Used skids','Used kg','In stock skids','In stock kg','WIP skids','WIP kg'];
+  const row=(n,sp,t)=>[n,sp,t.r[0],Math.round(t.r[1]),t.u[0],Math.round(t.u[1]),t.i[0],Math.round(t.i[1]),t.w[0],Math.round(t.w[1])];
+  csv=[h];JL.forEach(g=>Object.values(g.S).sort((a,b)=>a.spec.localeCompare(b.spec)).forEach(p=>csv.push(row(g.job,p.spec,p.t))));csv.push(row('TOTAL','',T));
+  const tog=(j,on)=>{on?SKX.add(j):SKX.delete(j);document.querySelectorAll('#skb tr.jb').forEach(r=>{if(r.dataset.j===j)r.classList.toggle('open',on)});document.querySelectorAll('#skb tr.sp').forEach(r=>{if(r.dataset.p===j)r.style.display=on?'':'none'})};
+  document.querySelectorAll('#skb tr.jb').forEach(r=>r.onclick=()=>tog(r.dataset.j,!SKX.has(r.dataset.j)))};
+ document.querySelectorAll('#main select,#main input').forEach(i=>i.onchange=i.oninput=run);
+ $('#j').onchange=()=>{$('#s').innerHTML=selOpts(jmSpecs($('#j').value),'All specs');run()};
+ document.querySelectorAll('#skseg button').forEach(b=>b.onclick=()=>{$('#skmode').value=b.dataset.k;run()});
+ $('#skea').onclick=()=>{keys.forEach(k=>SKX.add(k));run()};$('#skca').onclick=()=>{SKX.clear();run()};
+ $('#ex').onclick=()=>dlcsv('Skid_details_'+TODAY,csv);$('#pr').onclick=()=>window.print();
+ run()};
 
 /* 2 Slitting report */
 VIEWS.rslit=()=>rep('Slitting report','Slitting by skid with the count of Body / Lid / Bottom and the weight check.',
