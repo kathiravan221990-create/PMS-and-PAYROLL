@@ -1558,30 +1558,31 @@ VIEWS.skids=()=>{
  run()};
 
 /* 2 Slitting report - sheets ledger (Opening / Received / Slit / Closing = sheets left on skids) plus the slit output (Body / Lid / Bottom / Expected production), dashboard theme */
-let RSX=new Set();
+let RSX=new Set(),RSV='job';
 VIEWS.rslit=()=>{
- skCss();const fN=n=>Math.round(+n||0).toLocaleString('en-IN');
+ skCss();const BASE='2026-07-01',fN=n=>Math.round(+n||0).toLocaleString('en-IN');
  $('#main').innerHTML=`<div class="dsh sk">
  <div class="pb"><label>Period<span class="seg" id="skseg"><button type="button" data-k="date">Date</button><button type="button" data-k="month">Month</button><button type="button" data-k="till" class="on">Till date</button></span><input type="hidden" id="skmode" value="till"></label>
  <span id="skwm">${monSel(SKIDS.concat(SLITS))}</span><label id="skwd" style="display:none">Date<input type="date" id="skd" value="${TODAY}"></label><label id="skwt">Till date<input type="date" id="skt" value="${TODAY}"></label>
  ${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}${fl('v','Vendor',selOpts(uniq(SKIDS,x=>x.vendor),'All vendors'))}${fl('a','Variant',selOpts(uniq(SKIDS,x=>x.variant),'All variants'))}</div>
  <div class="sk4" id="skk"></div>
- <div class="dcard"><h2>Slitting report <span class="tg" id="sktag"></span><span class="bt"><button class="b l" id="skea">Expand all</button><button class="b l" id="skca">Collapse all</button><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></h2><div class="bd" id="skb"></div></div><div class="dcard" id="skdc" style="display:none"></div></div>`;
+ <div class="dcard"><h2>Slitting report <span class="tg" id="sktag"></span><span class="seg" id="rsv"><button type="button" data-v="job">By job</button><button type="button" data-v="time">By day / month</button></span><span class="bt"><button class="b l" id="skea">Expand all</button><button class="b l" id="skca">Collapse all</button><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></h2><div class="bd" id="skb"></div></div><div class="dcard" id="skdc" style="display:none"></div></div>`;
  let csv=[],keys=[],DET=null,SKS='';
  const run=()=>{const md=$('#skmode').value,m=$('#m').value;
   $('#skwm').style.display=md==='month'?'':'none';$('#skwd').style.display=md==='date'?'':'none';$('#skwt').style.display=md==='till'?'':'none';
   document.querySelectorAll('#skseg button').forEach(b=>b.classList.toggle('on',b.dataset.k===md));
   let st,end,per;
   if(md==='date'){st=end=$('#skd').value||TODAY;per='Date '+st}
-  else if(md==='month'){if(m){st=m+'-01';end=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);if(end>TODAY)end=TODAY;per=mname(m)}else{st='0000-00-00';end=TODAY;per='All months'}}
-  else{st='0000-00-00';end=$('#skt').value||TODAY;per='Till '+end}
+  else if(md==='month'){if(m){st=m+'-01';end=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7),0)).toISOString().slice(0,10);if(end>TODAY)end=TODAY;per=mname(m)}else{st=BASE;end=TODAY;per='All months · opening as on 1 Jul 2026'}}
+  else{st=BASE;end=$('#skt').value||TODAY;per='Till '+end+' · opening as on 1 Jul 2026';if(end<st)st='0000-00-00'}
   const f=i=>$(i).value,jf=f('#j'),sf=f('#s'),vf=f('#v'),af=f('#a');
   const okS=x=>(!jf||x.job===jf)&&(!sf||x.spec===sf)&&(!vf||x.vendor===vf)&&(!af||x.variant===af);
-  const slB={},slE={};SLITS.forEach(t=>{if(t.date<st)slB[t.skid]=(slB[t.skid]||0)+(+t.count||0);if(t.date<=end)slE[t.skid]=(slE[t.skid]||0)+(+t.count||0)});
+  const slB={},slE={},slAll={};SLITS.forEach(t=>{slAll[t.skid]=(slAll[t.skid]||0)+(+t.count||0);if(t.date<st)slB[t.skid]=(slB[t.skid]||0)+(+t.count||0);if(t.date<=end)slE[t.skid]=(slE[t.skid]||0)+(+t.count||0)});
+  const nosOf=x=>{const n=skidNos(x);if(isFinite(n))return n;const ta=slAll[x.no]||0;return ta>0?ta:NaN};
   const z=()=>({o:0,r:0,s:0,c:0,b:0,l:0,t:0,e:0,v:0}),T=z(),J={};
-  DET={o:[],r:[],s:[],c:[]};let nosz=0;
+  DET={o:[],r:[],s:[],c:[]};let nosz=0,nass=0;const TS=[];
   const G=(job,spec)=>{const jg=J[job]||(J[job]={t:z(),S:{}});return [jg.t,jg.S[spec]||(jg.S[spec]=z())]};
-  SKIDS.forEach(x=>{if(/^INSTOCK/i.test(x.no||'')||x.date>end||!okS(x))return;const n=skidNos(x);if(!isFinite(n)){nosz++;return}
+  SKIDS.forEach(x=>{if(/^INSTOCK/i.test(x.no||'')||x.date>end||!okS(x))return;const n=nosOf(x);if(!isFinite(n)){nosz++;return}if(!isFinite(skidNos(x)))nass++;TS.push({x,n});
    const job=x.job||'(no job)',sb=slB[x.no]||0,se=slE[x.no]||0,sp=se-sb;
    const o=x.date<st?Math.max(0,n-sb):0,r=x.date>=st?n:0,c=Math.max(0,n-se);
    const ob={x,n,sl:sb,left:o},rb={x,n,sl:se,left:c},cb={x,n,sl:se,left:c};
@@ -1598,10 +1599,29 @@ VIEWS.rslit=()=>{
   $('#sktag').textContent=per+(md==='date'||md==='month'?'':' · Opening starts after the first month');
   const nc=v=>`<td class="n ${Math.abs(v)>0.5?'':'z'}">${Math.abs(v)>0.5?fN(v):'-'}</td>`;
   const cells=q=>`<td class="n gl ${Math.abs(q.o)>0.5?'':'z'}">${Math.abs(q.o)>0.5?fN(q.o):'-'}</td>${nc(q.r)}${nc(q.s)}${nc(q.c)}<td class="n gl ${q.b?'':'z'}">${q.b?fN(q.b):'-'}</td>${nc(q.l)}${nc(q.t)}${nc(q.e)}${nc(q.v)}`;
-  $('#skb').innerHTML=`<table class="skt"><thead><tr><th class="l" rowspan="2">Job Name / Job Spec</th><th class="g gl" colspan="4">Sheets on skids</th><th class="g gl" colspan="5">Slit output (count)</th></tr><tr><th class="gl">Opening</th><th>Received</th><th>Slit</th><th>Closing</th><th class="gl">Body</th><th>Lid</th><th>Bottom</th><th>Expected prod.</th><th>Variance kg</th></tr></thead><tbody>${JL.length?JL.map(([j,g])=>{const o=RSX.has(j),sp=Object.entries(g.S).sort((a,b)=>a[0].localeCompare(b[0]));return `<tr class="jb${o?' open':''}" data-j="${esc(j)}"><td><span class="ch">›</span>${esc(j)} <span class="tg">${sp.length} spec${sp.length>1?'s':''}</span></td>${cells(g.t)}</tr>`+sp.map(([p,q])=>`<tr class="sp" data-p="${esc(j)}" style="${o?'':'display:none'}"><td>${esc(p||'-')}</td>${cells(q)}</tr>`).join('')}).join('')+`<tr class="tt"><td>TOTAL</td>${cells(T)}</tr>`:'<tr><td colspan="10" style="text-align:center;color:#9db8e8;padding:18px">Nothing in this period</td></tr>'}</tbody></table><div class="dsl" style="margin-top:6px">Closing = Opening + Received − Slit = sheets still on skids (In stock plus what is left on WIP skids). Closing of a month is the Opening of the next month. Sheet columns follow the skid's own job; the slit output follows the job it was slit for.${nosz?` ${nosz} skids have no sheet size in Inward and are not counted in the sheet columns.`:''}</div>`;
+  const jobHtml=`<table class="skt"><thead><tr><th class="l" rowspan="2">Job Name / Job Spec</th><th class="g gl" colspan="4">Sheets on skids</th><th class="g gl" colspan="5">Slit output (count)</th></tr><tr><th class="gl">Opening</th><th>Received</th><th>Slit</th><th>Closing</th><th class="gl">Body</th><th>Lid</th><th>Bottom</th><th>Expected prod.</th><th>Variance kg</th></tr></thead><tbody>${JL.length?JL.map(([j,g])=>{const o=RSX.has(j),sp=Object.entries(g.S).sort((a,b)=>a[0].localeCompare(b[0]));return `<tr class="jb${o?' open':''}" data-j="${esc(j)}"><td><span class="ch">›</span>${esc(j)} <span class="tg">${sp.length} spec${sp.length>1?'s':''}</span></td>${cells(g.t)}</tr>`+sp.map(([p,q])=>`<tr class="sp" data-p="${esc(j)}" style="${o?'':'display:none'}"><td>${esc(p||'-')}</td>${cells(q)}</tr>`).join('')}).join('')+`<tr class="tt"><td>TOTAL</td>${cells(T)}</tr>`:'<tr><td colspan="10" style="text-align:center;color:#9db8e8;padding:18px">Nothing in this period</td></tr>'}</tbody></table><div class="dsl" style="margin-top:6px">Closing = Opening + Received − Slit = sheets still on skids (In stock plus what is left on WIP skids). Closing of a month is the Opening of the next month. Sheet columns follow the skid's own job; the slit output follows the job it was slit for.${nass?` ${nass} skids have no sheet size in Inward: their sheets are taken as the sheets slit (used up).`:''}${nosz?` ${nosz} skids have no sheet size and no slitting, so they are not counted.`:''}</div>`;
   const h=['Job Name','Job Spec','Opening sheets','Received sheets','Slit sheets','Closing sheets','Body','Lid','Bottom','Expected production','Variance kg'];
   const row=(n,p,q)=>[n,p,Math.round(q.o),Math.round(q.r),Math.round(q.s),Math.round(q.c),Math.round(q.b),Math.round(q.l),Math.round(q.t),Math.round(q.e),Math.round(q.v)];
   csv=[h];JL.forEach(([j,g])=>Object.entries(g.S).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([p,q])=>csv.push(row(j,p,q))));csv.push(row('TOTAL','',T));
+  /* day / month ledger: each Closing is the next Opening */
+  const addD=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10),BK=[];
+  const mon=md==='month'||md==='date';
+  if(mon){for(let d=st;d<=end&&BK.length<400;d=addD(d,1))BK.push([d,d,d])}
+  else{let ms=(st<'2000'?end.slice(0,7):st.slice(0,7));while(ms+'-01'<=end&&BK.length<60){const bs=ms+'-01'>st?ms+'-01':st;let be=new Date(Date.UTC(+ms.slice(0,4),+ms.slice(5,7),0)).toISOString().slice(0,10);if(be>end)be=end;BK.push([bs,be,ms]);if(be>=end)break;ms=addD(be,1).slice(0,7)}}
+  const SLN={};SLITS.forEach(t=>{(SLN[t.skid]=SLN[t.skid]||[]).push([t.date,+t.count||0])});
+  const slTo=(no,d,incl)=>(SLN[no]||[]).reduce((a,[dt,c])=>a+((incl?dt<=d:dt<d)?c:0),0);
+  const TR=BK.map(([bs,be,lab])=>{let o=0,r=0,sl=0,c=0;
+   TS.forEach(({x,n})=>{if(x.date>be)return;if(x.date<bs)o+=Math.max(0,n-slTo(x.no,bs,false));else r+=n;c+=Math.max(0,n-slTo(x.no,be,true));sl+=(SLN[x.no]||[]).reduce((a,[dt,q])=>a+(dt>=bs&&dt<=be?q:0),0)});
+   const e=DET.s.reduce((a,o2)=>a+(o2.r.date>=bs&&o2.r.date<=be?o2.c.exp:0),0);
+   return {lab:mon?lab:mname(lab),o,r,s:sl,c,e,bs}});
+  const dn=d=>new Date(d+'T00:00:00Z').toLocaleString('en',{weekday:'short',day:'2-digit',month:'short',timeZone:'UTC'});
+  const tq=v=>Math.abs(v)>0.5?fN(v):'-';
+  const tT=TR.length?{o:TR[0].o,r:TR.reduce((a,x)=>a+x.r,0),s:TR.reduce((a,x)=>a+x.s,0),c:TR[TR.length-1].c,e:TR.reduce((a,x)=>a+x.e,0)}:{o:0,r:0,s:0,c:0,e:0};
+  const timeHtml=`<table class="skt"><thead><tr><th class="l">${mon?'Date':'Month'}</th><th class="gl">Opening</th><th>Received</th><th>Slit</th><th>Closing</th><th class="gl">Expected prod.</th></tr></thead><tbody>${TR.map(x=>{const idle=!x.r&&!x.s;return `<tr class="${idle?'sp':'jb'}" style="cursor:default${idle?';opacity:.65':''}"><td style="padding-left:12px">${mon?dn(x.bs):x.lab}</td><td class="n gl">${tq(x.o)}</td><td class="n">${tq(x.r)}</td><td class="n">${tq(x.s)}</td><td class="n i">${tq(x.c)}</td><td class="n gl">${tq(x.e)}</td></tr>`}).join('')}<tr class="tt"><td>${mon?'PERIOD':'ALL MONTHS'}</td><td class="n gl">${tq(tT.o)}</td><td class="n">${tq(tT.r)}</td><td class="n">${tq(tT.s)}</td><td class="n">${tq(tT.c)}</td><td class="n gl">${tq(tT.e)}</td></tr></tbody></table><div class="dsl" style="margin-top:6px">Closing = Opening + Received − Slit for every ${mon?'day':'month'}; the Closing of one ${mon?'day':'month'} is the Opening of the next. The first Opening is the sheets left on skids at the start of the period${(md==='month'&&!m)||md==='till'?' (the 1 Jul 2026 opening)':''}.</div>`;
+  const tcsv=[[mon?'Date':'Month','Opening sheets','Received sheets','Slit sheets','Closing sheets','Expected production']].concat(TR.map(x=>[mon?x.bs:x.lab,Math.round(x.o),Math.round(x.r),Math.round(x.s),Math.round(x.c),Math.round(x.e)]),[[mon?'PERIOD':'ALL MONTHS',Math.round(tT.o),Math.round(tT.r),Math.round(tT.s),Math.round(tT.c),Math.round(tT.e)]]);
+  $('#skb').innerHTML=RSV==='time'?timeHtml:jobHtml;if(RSV==='time')csv=tcsv;
+  document.querySelectorAll('#rsv button').forEach(b=>{b.classList.toggle('on',b.dataset.v===RSV);b.onclick=()=>{RSV=b.dataset.v;run()}});
+  $('#skea').style.display=$('#skca').style.display=RSV==='job'?'':'none';
   document.querySelectorAll('#skb tr.jb').forEach(r=>r.onclick=()=>{const j=r.dataset.j,on=!RSX.has(j);on?RSX.add(j):RSX.delete(j);r.classList.toggle('open',on);document.querySelectorAll('#skb tr.sp').forEach(q=>{if(q.dataset.p===j)q.style.display=on?'':'none'})});
   document.querySelectorAll('#skk .dkc').forEach(b=>b.onclick=()=>{SKS=SKS===b.dataset.c?'':b.dataset.c;run()});
   const dc=$('#skdc'),sh=document.querySelector('.dsh.sk');
