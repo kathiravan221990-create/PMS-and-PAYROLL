@@ -1763,6 +1763,7 @@ start();
 .dsh table{width:100%;border-collapse:collapse;font-size:12.5px}.dsh td{text-align:left;padding:4px 5px;border-bottom:1px solid #1d4a94;background:transparent!important;color:#e8f0ff;vertical-align:middle}
 .dsh td .dic{width:26px;height:26px;font-size:14px;border-radius:8px;margin-right:9px;vertical-align:middle}
 .dsh td.n{text-align:right;font-weight:700;font-size:14px;width:80px;color:#fff}.dsh td.n.r{color:#ff8a8a}.dsh td.d{text-align:right;color:#9db8e8;white-space:nowrap}.dsh td.a{text-align:right;width:70px;white-space:nowrap}
+.dsh .tj td.n{width:auto;font-size:13px}.dsh .tj .th td{font-size:10.5px;font-weight:400;color:#9db8e8;text-transform:uppercase;letter-spacing:.4px}
 .dsh .dt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px}.dsh .dt.ok{background:#34d399;box-shadow:0 0 8px #34d399}.dsh .dt.warn{background:#fbbf24;box-shadow:0 0 8px #fbbf24}.dsh .dt.bad{background:#f87171;box-shadow:0 0 8px #f87171}.dsh .dt.no{background:#64748b}
 .dsh .dsl{display:block;font-size:10.5px;color:#9db8e8;margin-top:4px;text-align:left;flex:none}.dsh .dsl b{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:middle}.dsh .dsl b:first-child{margin-left:0}
 .dsh .tg{font-size:10px;color:#7fa6e8;border:1px solid #2f6fd0;border-radius:999px;padding:0 7px;font-weight:400;white-space:nowrap}
@@ -1796,7 +1797,9 @@ VIEWS.status=async()=>{
  const E=days.map(d=>ev[d]||0),D=days.map(d=>dv[d]||0),M=Math.max(1,...E,...D);
  const bars=days.map((d,i)=>`<div class="cc" title="${d} · expected ${num(E[i])} · dispatch ${num(D[i])}"><div class="cb"><i style="height:${E[i]/M*100}%;background:#3b82f6"></i><i style="height:${D[i]/M*100}%;background:#2dd4bf"></i></div><span>${(!isM||i%2===0||days.length<=16)?d.slice(8):''}</span></div>`).join('');
  const chart=`<div class="chw"><span class="mx">${num(M)}</span>${bars}</div><div class="dsl"><b style="background:#3b82f6"></b>Expected production (Slitting body count)<b style="background:#2dd4bf"></b>Dispatch (Outward)</div>`;
- const byJ={};pr.forEach(r=>byJ[r.job]=(byJ[r.job]||0)+(+r.actual||0));const top=Object.entries(byJ).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ const byJ={};const jg=j=>byJ[j]||(byJ[j]={p:0,e:0,d:0});pr.forEach(r=>jg(r.job).p+=(+r.actual||0));
+ SLITS.filter(r=>inP(r.date)).forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(k&&r.job)jg(r.job).e+=slitCalc(r,k).exp});OUT.filter(o=>inP(o.date)).forEach(o=>{if(o.job)jg(o.job).d+=(+o.qty||0)});
+ const top=Object.entries(byJ).sort((a,b)=>b[1].p-a[1].p||b[1].d-a[1].d||b[1].e-a[1].e).slice(0,6);
  const ents=MODS.filter(m=>m.monitor).map(m=>{const s=modSt(m),n=s.l?dd(TODAY,s.l):null;const ic=NAVE[m.k==='alum'?'astock':m.view]||'👷';return `<tr><td><span class="dic">${ic}</span>${m.label}</td><td class="d">${s.l||'no entry'}</td><td class="d">${n==null?'':n===0?'today':n===1?'1 day ago':n+' days ago'}</td><td class="a"><span class="dt ${s.c||'no'}" style="margin:0"></span></td></tr>`}).join('');
  $('#main').innerHTML=`<div class="dsh"><div class="pb"><div class="modesw adm" id="dpv"><button data-v="d" class="${isM?'':'on'}">DAY</button><button data-v="m" class="${isM?'on':''}">MONTH</button></div>
  ${isM?`<label>Month<input type="month" id="dpm" value="${P.m}"></label>`:`<label>Date<input type="date" id="dpd" value="${P.d}"></label>`}<button class="b l" id="dpt">${isM?'This month':'Today'}</button>
@@ -1805,7 +1808,7 @@ VIEWS.status=async()=>{
  <div class="dg"><div class="dcard" style="flex:1.15"><h2>Needs attention <span class="tg">as on today</span></h2><div class="bd">${attn}${clear.length?`<div class="mut" style="margin-top:6px">All clear: ${clear.map(x=>esc(x.label)).join(' · ')}</div>`:''}</div></div>
  <div class="dcard" style="flex:1"><h2>Data entry · last entry <span class="tg">as on today</span></h2><div class="bd"><table>${ents}</table></div><div class="dsl">As on ${TODAY} · green = entered today or yesterday · amber from ${rv('data_log_amber_days')} days · red from ${rv('data_log_red_days')} days</div></div>
  <div class="dcard" style="flex:1"><h2>Expected Production vs Dispatch · ${isM?plab:'14 days to '+fdl(P.d)}</h2>${chart}</div>
- <div class="dcard" style="flex:.85"><h2>Top jobs · ${plab}</h2><div class="bd">${top.length?`<table>${top.map(([j,q])=>`<tr><td>${esc(j)}</td><td class="n">${num(q)}</td></tr>`).join('')}</table>`:'<div class="mut">No CAN production entered in this period.</div>'}</div></div></div></div>`;
+ <div class="dcard" style="flex:.85"><h2>Top jobs · ${plab}</h2><div class="bd">${top.length?`<table class="tj"><tr class="th"><td></td><td class="n">Production</td><td class="n">Expected</td><td class="n">Dispatch</td></tr>${top.map(([j,q])=>`<tr><td>${esc(j)}</td><td class="n">${num(q.p)}</td><td class="n">${num(q.e)}</td><td class="n">${num(q.d)}</td></tr>`).join('')}</table>`:'<div class="mut">Nothing entered in this period.</div>'}</div></div></div></div>`;
  document.querySelectorAll('#dpv button').forEach(b=>b.onclick=()=>{P.v=b.dataset.v;VIEWS.status()});
  if($('#dpm'))$('#dpm').onchange=()=>{if($('#dpm').value){P.m=$('#dpm').value;VIEWS.status()}};if($('#dpd'))$('#dpd').onchange=()=>{if($('#dpd').value){P.d=$('#dpd').value;VIEWS.status()}};
  $('#dpt').onclick=()=>{if(isM)P.m=TODAY.slice(0,7);else P.d=TODAY;VIEWS.status()};
