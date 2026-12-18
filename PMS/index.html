@@ -1491,7 +1491,8 @@ VIEWS.skids=()=>{
 .dsh.sk{height:auto;min-height:0}
 .dsh.sk .pb{gap:8px 10px}.dsh.sk .pb label{gap:6px}.dsh.sk .pb select{padding:5px 8px;max-width:135px}.dsh.sk .pb .seg{margin:0}.dsh.sk .pb label{white-space:nowrap}
 .dsh.sk .sk4{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
-.dsh.sk .sk4 .dkc{width:250px;cursor:default;justify-content:center}.dsh.sk .sk4 .dkc:hover{transform:none;border-color:#2f6fd0}
+.dsh.sk .sk4 .dkc{width:250px;cursor:pointer;justify-content:center}.dsh.sk .sk4 .dkc:hover{transform:none;border-color:#5aa2ff}.dsh.sk .sk4 .dkc.sel{border-color:#5aa2ff;box-shadow:0 0 0 2px #5aa2ff,0 5px 14px rgba(0,0,0,.35)}
+.dsh.sk.det #skb{max-height:210px}.dsh.sk #skdc .bd{max-height:360px}.dsh.sk .skt td.l{text-align:left}.dsh.sk #skdc .skt td,.dsh.sk #skdc .skt th{font-size:12px;padding:5px 6px}.dsh.sk #skdc .skt td.l{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dsh.sk .skt tr.dr:hover td{background:rgba(90,162,255,.12)!important}
 .dsh.sk .sk4 .dkc b{font-size:26px}.dsh.sk .sk4 .dic{width:44px;height:44px;font-size:23px}
 .dsh.sk .sk4 .u b{color:#9db8e8}.dsh.sk .sk4 .i b{color:#34d399}.dsh.sk .sk4 .w b{color:#fbbf24}
 .dsh.sk .dcard .bd{max-height:calc(100vh - 330px)}
@@ -1512,8 +1513,8 @@ VIEWS.skids=()=>{
  ${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}${fl('v','Vendor',selOpts(uniq(SKIDS,x=>x.vendor),'All vendors'))}${fl('a','Variant',selOpts(uniq(SKIDS,x=>x.variant),'All variants'))}
  </div>
  <div class="sk4" id="skk"></div>
- <div class="dcard"><h2>Skid details <span class="tg" id="sktag"></span><span class="bt"><button class="b l" id="skea">Expand all</button><button class="b l" id="skca">Collapse all</button><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></h2><div class="bd" id="skb"></div></div></div>`;
- let csv=[],keys=[];
+ <div class="dcard"><h2>Skid details <span class="tg" id="sktag"></span><span class="bt"><button class="b l" id="skea">Expand all</button><button class="b l" id="skca">Collapse all</button><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></h2><div class="bd" id="skb"></div></div><div class="dcard" id="skdc" style="display:none"></div></div>`;
+ let csv=[],keys=[],DET=null,SKS='';
  const run=()=>{const md=$('#skmode').value,m=$('#m').value;
   $('#skwm').style.display=md==='month'?'':'none';$('#skwd').style.display=md==='date'?'':'none';$('#skwt').style.display=md==='till'?'':'none';
   document.querySelectorAll('#skseg button').forEach(b=>b.classList.toggle('on',b.dataset.k===md));
@@ -1525,21 +1526,29 @@ VIEWS.skids=()=>{
   const stt=x=>{const u=used[x.no]||0;if(!u)return 'Instock';return (skidNos(x)-u)>THRESH?'WIP':'Used'};
   const f=i=>$(i).value;
   const d=SKIDS.filter(x=>inP(x)&&(!f('#j')||x.job===f('#j'))&&(!f('#s')||x.spec===f('#s'))&&(!f('#v')||x.vendor===f('#v'))&&(!f('#a')||x.variant===f('#a')));
-  const z=()=>({r:[0,0],u:[0,0],i:[0,0],w:[0,0]}),T=z(),J={};
-  d.forEach(x=>{const jn=x.job||'(no job)',jg=J[jn]||(J[jn]={job:jn,t:z(),S:{}}),sg=jg.S[x.spec||'']||(jg.S[x.spec||'']={spec:x.spec||'',t:z()}),s=stt(x),c=s==='Used'?'u':s==='WIP'?'w':'i',kg=+x.net||0;
+  const z=()=>({r:[0,0],u:[0,0],i:[0,0],w:[0,0]}),T=z(),J={};DET={r:[],u:[],i:[],w:[]};
+  d.forEach(x=>{const jn=x.job||'(no job)',jg=J[jn]||(J[jn]={job:jn,t:z(),S:{}}),sg=jg.S[x.spec||'']||(jg.S[x.spec||'']={spec:x.spec||'',t:z()}),s=stt(x),c=s==='Used'?'u':s==='WIP'?'w':'i',kg=+x.net||0;{const o={x,u:used[x.no]||0,left:Math.round(skidNos(x)-(used[x.no]||0)),s:s==='Instock'?'In stock':s};DET.r.push(o);DET[c].push(o)}
    [T,jg.t,sg.t].forEach(o=>{o.r[0]++;o.r[1]+=kg;o[c][0]++;o[c][1]+=kg})});
   const JL=Object.values(J).sort((a,b)=>a.job.localeCompare(b.job));
   const c2=(a,c,cls)=>`<td class="n ${cls||''} ${a[0]?c:'z'}">${a[0]?fN(a[0]):'-'}</td><td class="n ${a[0]?c:'z'}">${a[0]?fN(a[1]):'-'}</td>`;
   const cells=t=>c2(t.r,'','gl')+c2(t.u,'u','gl')+c2(t.i,'i','gl')+c2(t.w,'w','gl');
   keys=JL.map(g=>g.job);
-  $('#skk').innerHTML=[['🧱','Total received',T.r,''],['✅','Used',T.u,'u'],['📦','In stock',T.i,'i'],['⏳','WIP',T.w,'w']].map(([ic,l,a,c])=>`<div class="dkc ${c}"><span class="dic">${ic}</span><div><span class="l">${l} · skids</span><b>${fN(a[0])}</b><i>${fN(a[1])} kg net</i></div></div>`).join('');
+  $('#skk').innerHTML=[['🧱','Total received',T.r,'','r'],['✅','Used',T.u,'u','u'],['📦','In stock',T.i,'i','i'],['⏳','WIP',T.w,'w','w']].map(([ic,l,a,c,k])=>`<div class="dkc ${c}${SKS===k?' sel':''}" data-c="${k}" title="Click to list these skids"><span class="dic">${ic}</span><div><span class="l">${l} · skids</span><b>${fN(a[0])}</b><i>${fN(a[1])} kg net</i></div></div>`).join('');
   $('#sktag').textContent=per+' · status as on '+end;
   $('#skb').innerHTML=`<table class="skt"><thead><tr><th class="l" rowspan="2">Job Name / Job Spec</th><th class="g gl" colspan="2">Total received</th><th class="g gl" colspan="2">Used</th><th class="g gl" colspan="2">In stock</th><th class="g gl" colspan="2">WIP</th></tr><tr><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th><th class="gl">Skids</th><th>Net kg</th></tr></thead><tbody>${JL.length?JL.map(g=>{const o=SKX.has(g.job),sp=Object.values(g.S).sort((a,b)=>a.spec.localeCompare(b.spec));return `<tr class="jb${o?' open':''}" data-j="${esc(g.job)}"><td><span class="ch">›</span>${esc(g.job)} <span class="tg">${sp.length} spec${sp.length>1?'s':''}</span></td>${cells(g.t)}</tr>`+sp.map(p=>`<tr class="sp" data-p="${esc(g.job)}" style="${o?'':'display:none'}"><td>${esc(p.spec||'-')}</td>${cells(p.t)}</tr>`).join('')}).join('')+`<tr class="tt"><td>TOTAL</td>${cells(T)}</tr>`:'<tr><td colspan="9" style="text-align:center;color:#9db8e8;padding:18px">No skids in this period</td></tr>'}</tbody></table><div class="dsl" style="margin-top:6px">${JL.length} jobs · WIP = more than ${THRESH} sheets left after slitting · Total received = Used + In stock + WIP</div>`;
   const h=['Job Name','Job Spec','Received skids','Received kg','Used skids','Used kg','In stock skids','In stock kg','WIP skids','WIP kg'];
   const row=(n,sp,t)=>[n,sp,t.r[0],Math.round(t.r[1]),t.u[0],Math.round(t.u[1]),t.i[0],Math.round(t.i[1]),t.w[0],Math.round(t.w[1])];
   csv=[h];JL.forEach(g=>Object.values(g.S).sort((a,b)=>a.spec.localeCompare(b.spec)).forEach(p=>csv.push(row(g.job,p.spec,p.t))));csv.push(row('TOTAL','',T));
   const tog=(j,on)=>{on?SKX.add(j):SKX.delete(j);document.querySelectorAll('#skb tr.jb').forEach(r=>{if(r.dataset.j===j)r.classList.toggle('open',on)});document.querySelectorAll('#skb tr.sp').forEach(r=>{if(r.dataset.p===j)r.style.display=on?'':'none'})};
-  document.querySelectorAll('#skb tr.jb').forEach(r=>r.onclick=()=>tog(r.dataset.j,!SKX.has(r.dataset.j)))};
+  document.querySelectorAll('#skb tr.jb').forEach(r=>r.onclick=()=>tog(r.dataset.j,!SKX.has(r.dataset.j)));
+  document.querySelectorAll('#skk .dkc').forEach(b=>b.onclick=()=>{SKS=SKS===b.dataset.c?'':b.dataset.c;run()});
+  const dc=$('#skdc'),sh=document.querySelector('.dsh.sk');
+  if(!SKS){dc.style.display='none';sh.classList.remove('det')}
+  else{const nm={r:'Total received',u:'Used',i:'In stock',w:'WIP'}[SKS],L=DET[SKS].slice().sort((a,b)=>a.x.date<b.x.date?1:a.x.date>b.x.date?-1:a.x.no<b.x.no?1:-1);
+   sh.classList.add('det');dc.style.display='';
+   dc.innerHTML=`<h2>${nm} skids <span class="tg">${fN(L.length)} skids · ${fN(L.reduce((a,o)=>a+(+o.x.net||0),0))} kg net</span><span class="bt"><button class="b l" id="skdx">${bt('dl','Export')}</button><button class="b l" id="skdq">${bt('x','Close')}</button></span></h2><div class="bd"><table class="skt"><thead><tr><th class="l">Skid No</th><th class="l">Date</th><th class="l">Vendor</th><th class="l">Variant</th><th class="l">Job Name</th><th class="l">Job Spec</th><th class="l">Components</th><th>Net kg</th><th>Sheets</th><th>Slit</th><th>Left</th><th class="l">Status</th></tr></thead><tbody>${L.length?L.map(({x,u,left,s})=>`<tr class="dr"><td class="l">${esc(x.no)}</td><td class="l">${esc(x.date)}</td><td class="l">${esc(x.vendor||'')}</td><td class="l">${esc(x.variant||'')}</td><td class="l">${esc(x.job||'')}</td><td class="l">${esc(x.spec||'')}</td><td class="l">${esc(x.comp||'')}</td><td class="n">${fN(x.net)}</td><td class="n">${fN(skidNos(x))}</td><td class="n">${u?fN(u):'-'}</td><td class="n">${fN(Math.max(0,left))}</td><td class="l ${s==='In stock'?'i':s==='WIP'?'w':'u'}">${s}</td></tr>`).join(''):'<tr><td colspan="12" style="text-align:center;color:#9db8e8;padding:16px">No skids</td></tr>'}</tbody></table></div>`;
+   $('#skdq').onclick=()=>{SKS='';run()};
+   $('#skdx').onclick=()=>dlcsv('Skids_'+nm.replace(/\W+/g,'_')+'_'+TODAY,[['Skid No','Date','Vendor','Variant','Job Name','Job Spec','Components','Net kg','Sheets','Slit','Left','Status']].concat(L.map(({x,u,left,s})=>[x.no,x.date,x.vendor||'',x.variant||'',x.job||'',x.spec||'',x.comp||'',Math.round(+x.net||0),Math.round(skidNos(x)),u,Math.max(0,left),s])))}};
  document.querySelectorAll('#main select,#main input').forEach(i=>i.onchange=i.oninput=run);
  $('#j').onchange=()=>{$('#s').innerHTML=selOpts(jmSpecs($('#j').value),'All specs');run()};
  document.querySelectorAll('#skseg button').forEach(b=>b.onclick=()=>{$('#skmode').value=b.dataset.k;run()});
