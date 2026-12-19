@@ -1220,11 +1220,11 @@ VIEWS.masters=async()=>{
    +`<tr class="cs"><td>Per day output</td>${P.map(p=>`<td>${inp('out',p,p.out)}</td>`).join('')}</tr><tr class="cs"><td>Running hours</td>${P.map(p=>`<td>${inp('hrs',p,p.hours)}</td>`).join('')}</tr>`
    +row('cs mx5','Per hour output',p=>fN(c(p).ph))
    +`<tr class="cs"><td>Transport · lot quantity (cans)</td>${P.map(p=>`<td>${inp('lq',p,p.lotqty)}</td>`).join('')}</tr><tr class="cs"><td>Transport charge ₹ / lot</td>${P.map(p=>`<td>${inp('tr',p,p.transport)}</td>`).join('')}</tr><tr class="cs"><td>Loading charge ₹ / lot</td>${P.map(p=>`<td>${inp('ld',p,p.loading)}</td>`).join('')}</tr>`
-   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Cost per tin ₹ (man power)',p=>f2(c(p).cpt))+row('cp mx7','Transport + loading ₹ / tin',p=>c(p).lt?f2(c(p).lt):'');
+   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Cost per tin ₹ (man power)',p=>f2(c(p).cpt))+row('cp mx8','Transport + loading ₹ / tin',p=>c(p).lt?f2(c(p).lt):'')+row('tt mx9','Cost per tin ₹ (man power + transport + loading)',p=>c(p).cpt?f2(c(p).cpt+c(p).lt):'');
   $('#mxg').innerHTML=`<table class="mxt">${hd}${body}</table>`;$('#mxtag').textContent=P.length+' products · '+ops.length+' operations';
   filt();wire();gateView()};
  const filt=()=>{document.querySelectorAll('#mxg tr[data-o]').forEach(r=>r.classList.toggle('hid',!!q&&!r.dataset.o.includes(q)))};
- const upd=()=>{MPX.products.forEach(p=>{const c=mpxCalc(p);const s=(id,v)=>{const e=document.getElementById(id+'-'+p.id);if(e)e.textContent=v};s('mx1',c.comp);s('mx2',c.line);s('mx3',c.tot);s('mx4',+c.onr.toFixed(2));s('mx5',fN(c.ph));s('mx6',fN(c.mc));s('mx7',f2(c.cpt))})};
+ const upd=()=>{MPX.products.forEach(p=>{const c=mpxCalc(p);const s=(id,v)=>{const e=document.getElementById(id+'-'+p.id);if(e)e.textContent=v};s('mx1',c.comp);s('mx2',c.line);s('mx3',c.tot);s('mx4',+c.onr.toFixed(2));s('mx5',fN(c.ph));s('mx6',fN(c.mc));s('mx7',f2(c.cpt));s('mx8',c.lt?f2(c.lt):'');s('mx9',c.cpt?f2(c.cpt+c.lt):'')})};
  const dp=id=>{D.prods[id]=D.prods[id]||{}; return D.prods[id]};
  const wire=()=>{
   document.querySelectorAll('#mxg input,#mxg select').forEach(i=>{
