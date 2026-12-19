@@ -1161,7 +1161,7 @@ const mpxCalc=(p,S)=>{S=S||MPX.settings;let comp=0,line=0,onr=0;const on=p.onrol
  Object.keys(ov).forEach(k=>{onr+=(on[k]!=null&&on[k]!==''?+on[k]:+ov[k])||0});
  const tot=comp+line,out=+p.out||0,hrs=+p.hours||8,cs=+S.contract_salary||0,os=+S.onroll_salary||0,mc=tot*cs,oc=onr*os;
  const lq=+p.lotqty||(((+p.loading||0)||(+p.transport||0))?out:0),ldT=lq?(+p.loading||0)/lq:0,trT=lq?(+p.transport||0)/lq:0;
- return {comp,line,tot,onr,out,hrs,ph:out/hrs,mc,oc,cpt:out?mc/out:0,lq,ldT,trT,lt:ldT+trT}};
+ return {comp,line,tot,onr,out,hrs,ph:out/hrs,mc,oc,cpt:out?mc/out:0,lq,ldT,trT,lt:ldT+trT,inc:(out?mc/out:0)*(+S.incentive_pct||0)}};
 function mxCss(){if(document.getElementById('mxcss'))return;const st=document.createElement('style');st.id='mxcss';st.textContent=`
 .dsh.mx{height:auto;min-height:0}.dsh.mx .gw{overflow:auto;max-height:calc(100vh - 330px);border-radius:10px;border:1px solid #1d4a94}
 .dsh.mx .pb{gap:8px 12px}.dsh.mx .pb label{white-space:nowrap;gap:6px}.dsh.mx .pb input{width:78px}.dsh.mx .pb input.sr{width:150px}
@@ -1211,7 +1211,7 @@ VIEWS.masters=async()=>{
   let body='';const grp=(g,t)=>{body+=`<tr class="gh"><td colspan="${P.length+1}">${t}</td></tr>`;
    ops.filter(o=>o.grp===g).forEach(o=>{body+=`<tr data-o="${esc(o.name.toLowerCase())}"><td title="${esc(o.name)}">${esc(o.name)}</td>${P.map(p=>{const v=onr?onVal(p,o.name):cellVal(p,o);return `<td><input data-f="${onr?'on':'c'}" data-p="${p.id}" data-o="${o.id}" data-n="${esc(o.name)}" type="number" step="${onr?0.05:1}" placeholder="·" value="${v?v:''}" class="${v?'nz':''}"></td>`}).join('')}</tr>`})};
   grp('COMP','COMPONENTS');grp('LINE','LINE');
-  if(onr){body+=`<tr class="gh"><td colspan="${P.length+1}">OVERHEAD STAFF (manual entry for each product)</td></tr>`;Object.keys(S.overhead||{}).forEach(k=>{body+=`<tr data-o="${esc(k.toLowerCase())}"><td>${esc(k)}</td>${P.map(p=>{const v=onVal(p,k);return `<td><input data-f="on" data-p="${p.id}" data-n="${esc(k)}" type="number" step="0.05" placeholder="·" value="${v!=null&&v!==''?v:''}"></td>`}).join('')}</tr>`})}
+  {body+=`<tr class="gh"><td colspan="${P.length+1}">OVERHEAD STAFF · on-roll man power (manual entry for each product)</td></tr>`;Object.keys(S.overhead||{}).forEach(k=>{body+=`<tr data-o="${esc(k.toLowerCase())}"><td>${esc(k)}</td>${P.map(p=>{const v=onVal(p,k);return `<td><input data-f="on" data-p="${p.id}" data-n="${esc(k)}" type="number" step="0.05" placeholder="·" value="${v!=null&&v!==''?v:''}"></td>`}).join('')}</tr>`})}
   const row=(cls,l,fn)=>`<tr class="${cls}"><td>${l}</td>${P.map(p=>`<td id="${cls.split(' ').pop()}-${p.id}">${fn(p)}</td>`).join('')}</tr>`;
   const inp=(f,p,v,ph)=>`<input class="w" data-f="${f}" data-p="${p.id}" type="number" value="${v??''}" placeholder="${ph||''}">`;
   body+=`<tr class="gh"><td colspan="${P.length+1}">TOTALS AND COST</td></tr>`;
@@ -1220,11 +1220,11 @@ VIEWS.masters=async()=>{
    +`<tr class="cs"><td>Per day output</td>${P.map(p=>`<td>${inp('out',p,p.out)}</td>`).join('')}</tr><tr class="cs"><td>Running hours</td>${P.map(p=>`<td>${inp('hrs',p,p.hours)}</td>`).join('')}</tr>`
    +row('cs mx5','Per hour output',p=>fN(c(p).ph))
    +`<tr class="cs"><td>Transport · lot quantity (cans)</td>${P.map(p=>`<td>${inp('lq',p,p.lotqty)}</td>`).join('')}</tr><tr class="cs"><td>Transport charge ₹ / lot</td>${P.map(p=>`<td>${inp('tr',p,p.transport)}</td>`).join('')}</tr><tr class="cs"><td>Loading charge ₹ / lot</td>${P.map(p=>`<td>${inp('ld',p,p.loading)}</td>`).join('')}</tr>`
-   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Cost per tin ₹ (man power)',p=>f2(c(p).cpt))+row('cp mx8','Transport + loading ₹ / tin',p=>c(p).lt?f2(c(p).lt):'')+row('tt mx9','Cost per tin ₹ (man power + transport + loading)',p=>c(p).cpt?f2(c(p).cpt+c(p).lt):'');
+   +row('tt mx6','Man power cost ₹ / day',p=>fN(c(p).mc))+row('cp mx7','Manpower cost ₹ / tin',p=>f2(c(p).cpt))+row('cp mx8','Loading cost ₹ / tin',p=>c(p).ldT?f2(c(p).ldT):'')+row('cp mx9','Transport cost ₹ / tin',p=>c(p).trT?f2(c(p).trT):'')+row('cp mx10','Incentive & bonus ₹ / tin',p=>c(p).inc?f2(c(p).inc):'')+row('tt mx11','TOTAL COST ₹ / tin',p=>c(p).cpt?f2(c(p).cpt+c(p).ldT+c(p).trT+c(p).inc):'');
   $('#mxg').innerHTML=`<table class="mxt">${hd}${body}</table>`;$('#mxtag').textContent=P.length+' products · '+ops.length+' operations';
   filt();wire();gateView()};
  const filt=()=>{document.querySelectorAll('#mxg tr[data-o]').forEach(r=>r.classList.toggle('hid',!!q&&!r.dataset.o.includes(q)))};
- const upd=()=>{MPX.products.forEach(p=>{const c=mpxCalc(p);const s=(id,v)=>{const e=document.getElementById(id+'-'+p.id);if(e)e.textContent=v};s('mx1',c.comp);s('mx2',c.line);s('mx3',c.tot);s('mx4',+c.onr.toFixed(2));s('mx5',fN(c.ph));s('mx6',fN(c.mc));s('mx7',f2(c.cpt));s('mx8',c.lt?f2(c.lt):'');s('mx9',c.cpt?f2(c.cpt+c.lt):'')})};
+ const upd=()=>{MPX.products.forEach(p=>{const c=mpxCalc(p);const s=(id,v)=>{const e=document.getElementById(id+'-'+p.id);if(e)e.textContent=v};s('mx1',c.comp);s('mx2',c.line);s('mx3',c.tot);s('mx4',+c.onr.toFixed(2));s('mx5',fN(c.ph));s('mx6',fN(c.mc));s('mx7',f2(c.cpt));s('mx8',c.ldT?f2(c.ldT):'');s('mx9',c.trT?f2(c.trT):'');s('mx10',c.inc?f2(c.inc):'');s('mx11',c.cpt?f2(c.cpt+c.ldT+c.trT+c.inc):'')})};
  const dp=id=>{D.prods[id]=D.prods[id]||{}; return D.prods[id]};
  const wire=()=>{
   document.querySelectorAll('#mxg input,#mxg select').forEach(i=>{
@@ -1252,7 +1252,7 @@ VIEWS.masters=async()=>{
   const {data,error}=await R('mpx_save',{p});if(error)return toast(cleanErr(error.message),true);
   toast('Saved'+(data&&data.synced_jobs?' · '+data.synced_jobs+' job standard(s) updated':''));await hydrate();VIEWS.masters()};
  $('#ex').onclick=()=>{const P=MPX.products,rows=[['Operation'].concat(P.map(p=>p.name))];MPX.ops.forEach(o=>rows.push([o.name].concat(P.map(p=>cellVal(p,o)||0))));
-  const t=P.map(p=>mpxCalc(p));rows.push(['Total man power'].concat(t.map(x=>x.tot)),['Per day output'].concat(P.map(p=>p.out||'')),['Running hours'].concat(P.map(p=>p.hours)),['Man power cost / day'].concat(t.map(x=>Math.round(x.mc))),['Cost per tin'].concat(t.map(x=>x.cpt.toFixed(2))),['Transport lot quantity'].concat(P.map(p=>p.lotqty||'')),['Transport charge / lot'].concat(P.map(p=>p.transport||'')),['Loading charge / lot'].concat(P.map(p=>p.loading||'')),['Transport + loading / tin'].concat(t.map(x=>x.lt?x.lt.toFixed(2):'')));dlcsv('MP_Matrix.csv',rows)};
+  const t=P.map(p=>mpxCalc(p));rows.push(['Total man power'].concat(t.map(x=>x.tot)),['Per day output'].concat(P.map(p=>p.out||'')),['Running hours'].concat(P.map(p=>p.hours)),['Man power cost / day'].concat(t.map(x=>Math.round(x.mc))),['Manpower cost / tin'].concat(t.map(x=>x.cpt.toFixed(2))),['Loading cost / tin'].concat(t.map(x=>x.ldT.toFixed(2))),['Transport cost / tin'].concat(t.map(x=>x.trT.toFixed(2))),['Incentive & bonus / tin'].concat(t.map(x=>x.inc.toFixed(2))),['TOTAL COST / tin'].concat(t.map(x=>(x.cpt+x.ldT+x.trT+x.inc).toFixed(2))),['Transport lot quantity'].concat(P.map(p=>p.lotqty||'')),['Transport charge / lot'].concat(P.map(p=>p.transport||'')),['Loading charge / lot'].concat(P.map(p=>p.loading||'')));dlcsv('MP_Matrix.csv',rows)};
  draw()};
 
 /* ---------------- Cost / Tin Target (report): cost per tin worked out from the MP Matrix; salary, loading, transport and incentive can be changed here to try out a target ---------------- */
