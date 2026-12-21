@@ -1691,7 +1691,7 @@ VIEWS.skids=()=>{
   const used={};SLITS.forEach(t=>{if(t.date<=end)used[t.skid]=(used[t.skid]||0)+(+t.count||0)});
   const stt=x=>{const u=used[x.no]||0;if(!u)return 'Instock';return (skidNos(x)-u)>THRESH?'WIP':'Used'};
   const f=i=>$(i).value;
-  const d=SKIDS.filter(x=>inP(x)&&(!f('#j')||x.job===f('#j'))&&(!f('#s')||x.spec===f('#s'))&&(!f('#v')||x.vendor===f('#v'))&&(!f('#a')||x.variant===f('#a')));
+  const d=SKIDS.filter(x=>!/^INSTOCK/i.test(x.no||'')&&inP(x)&&(!f('#j')||x.job===f('#j'))&&(!f('#s')||x.spec===f('#s'))&&(!f('#v')||x.vendor===f('#v'))&&(!f('#a')||x.variant===f('#a')));
   const z=()=>({r:[0,0],u:[0,0],i:[0,0],w:[0,0]}),T=z(),J={};DET={r:[],u:[],i:[],w:[]};
   d.forEach(x=>{const jn=x.job||'(no job)',jg=J[jn]||(J[jn]={job:jn,t:z(),S:{}}),sg=jg.S[x.spec||'']||(jg.S[x.spec||'']={spec:x.spec||'',t:z(),C:{}}),cg=sg.C[x.comp||'-']||(sg.C[x.comp||'-']={comp:x.comp||'-',t:z()}),s=stt(x),c=s==='Used'?'u':s==='WIP'?'w':'i',kg=+x.net||0;{const o={x,u:used[x.no]||0,left:Math.round(skidNos(x)-(used[x.no]||0)),s:s==='Instock'?'In stock':s};DET.r.push(o);DET[c].push(o)}
    [T,jg.t,sg.t,cg.t].forEach(o=>{o.r[0]++;o.r[1]+=kg;o[c][0]++;o[c][1]+=kg})});
