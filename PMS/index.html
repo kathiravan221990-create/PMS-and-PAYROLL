@@ -1897,7 +1897,7 @@ VIEWS.inventory=()=>{
  .dsh.iv .skt td.nn{color:#ffb4a8}.dsh.iv .skt tr.cl{cursor:pointer}.dsh.iv .skt td.pc{font-weight:800;color:#f0cf6a}.dsh.iv .skt tbody tr td.cn{font-weight:800;color:#6b3410;background:#ffb98a!important}.dsh.iv .skt td.l{text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  @media(max-width:1100px){.ivg{grid-template-columns:repeat(2,1fr)}}</style>
  <div class="dsh sk iv"><div class="pb">${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}<label>Include WIP<span class="seg" id="ivw"><button type="button" data-w="1">YES</button><button type="button" data-w="0">NO</button></span></label><span class="bt" style="margin-left:auto;display:flex;gap:8px"><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></div>
- <div class="ivg" id="ik"></div><div class="ivg" id="ip"></div><div class="dcard" id="it"></div><div class="dcard" id="il"></div></div>`;
+ <div class="ivg" id="ik"></div><div class="ivg" id="ip"></div><div class="dcard" id="ir"></div><div class="dcard" id="it"></div><div class="dcard" id="il"></div></div>`;
  const PN={b:'Body',l:'Lid',t:'Bottom'},PK={b:'BODY',l:'LID',t:'BOTTOM'},PF={b:'body',l:'lid',t:'bottom'},PI={b:'🥫',l:'🔘',t:'⚪'};
 
  const IC={
@@ -1944,6 +1944,16 @@ VIEWS.inventory=()=>{
   const trow=(lab,g,c,cls,attr)=>`<tr class="${cls||''}" ${attr||''}><td class="l">${lab}</td>${cs(g.b)}${cs(g.l)}${cs(g.t)}<td class="cn">${fN(c.n)}</td><td>${c.by||'-'}</td></tr>`;
   csv=[['Job Name','Job Spec','Body skids (Instock)','Body skids (WIP)','Body pieces','Lid skids (Instock)','Lid skids (WIP)','Lid pieces','Bottom skids (Instock)','Bottom skids (WIP)','Bottom pieces','CANs','Limited by']];
   JR.forEach(r=>r.SR.forEach(({sp,g,c})=>csv.push([r.j,sp,g.b.i,g.b.w,Math.round(g.b.pc),g.l.i,g.l.w,Math.round(g.l.pc),g.t.i,g.t.w,Math.round(g.t.pc),Math.round(c.n),c.by])));
+  const PINS=[{j:'BUSH 65MM',n:'BUSH'},{j:'AJ 162MM',n:'AJ'},{j:'WALLET 27MM AUTO',n:'WALLET 27MM AUTO'},{j:'101 DIA SLIP LID',s:'101X25',n:'101 DIA 25 MM'}];
+  const PR=PINS.map(pn=>{const okP=x=>!/^INSTOCK/i.test(x.no||'')&&x.job===pn.j&&(!pn.s||x.spec===pn.s),P={};
+   const gp=sp=>P[sp]||(P[sp]={b:mk(),l:mk(),t:mk()});
+   SKIDS.forEach(x=>{if(!okP(x))return;const g=gp(x.spec||''),c=(x.comp||'').toUpperCase();['b','l','t'].forEach(k=>{if(c.includes(PK[k]))g[k].req=true})});
+   const dp=SKIDS.filter(x=>skidStatus(x)!=='Used'&&(INVW||skidStatus(x)!=='WIP')&&okP(x));
+   dp.forEach(x=>{const g=gp(x.spec||''),c=(x.comp||'').toUpperCase(),L=LL(x),w=skidStatus(x)==='WIP';['b','l','t'].forEach(k=>{if(!c.includes(PK[k]))return;const o=g[k],ly=lay(x,PF[k]);o.req=true;w?o.w++:o.i++;if(ly)o.pc+=L*ly[PF[k]];else o.ns++})});
+   const jt={b:mk(),l:mk(),t:mk()};let jc=0,by='';const sp=Object.keys(P);sp.forEach(q=>{const c=spC(P[q]);jc+=c.n;by=c.by;['b','l','t'].forEach(k=>{const o=P[q][k],t=jt[k];t.i+=o.i;t.w+=o.w;t.pc+=o.pc;t.ns+=o.ns;t.req=t.req||o.req})});
+   return {pn,jt,jc,by:sp.length===1?by:'',sk:dp.length,si:dp.filter(x=>skidStatus(x)!=='WIP').length,sw:dp.filter(x=>skidStatus(x)==='WIP').length,sh:dp.reduce((a,x)=>a+LL(x),0)}});
+  $('#ir').innerHTML=`<h2>Running jobs <span class="tg">LIVE · always shown · click a row to open it</span></h2><div class="bd"><table class="skt"><tr><th class="l">Job</th><th>Skids<br><small>${INVW?'Instock · WIP':'Instock'}</small></th><th>Sheets left</th><th>Body pieces</th><th>Lid pieces</th><th>Bottom pieces</th><th>CANs</th><th>Limited by</th></tr>${PR.map(r=>{const pc=k=>{const o=r.jt[k];return !o.req?'-':o.ns&&!o.pc?'<span class="nn">Enter slitting</span>':fN(o.pc)};return `<tr class="cl" data-j="${esc(r.pn.j)}" data-s="${esc(r.pn.s||'')}"><td class="l" style="max-width:none">${esc(r.pn.n)}</td><td>${INVW?r.si+' · '+r.sw:r.si}</td><td>${fN(r.sh)}</td><td class="pc">${pc('b')}</td><td class="pc">${pc('l')}</td><td class="pc">${pc('t')}</td><td class="cn">${fN(r.jc)}</td><td>${r.by||'-'}</td></tr>`}).join('')}</table></div>`;
+  document.querySelectorAll('#ir tr.cl').forEach(r=>r.onclick=()=>{$('#j').value=r.dataset.j;$('#s').innerHTML=selOpts(jmSpecs(r.dataset.j),'All specs');$('#s').value=r.dataset.s;run()});
   if(!jf){$('#it').innerHTML=`<h2>Inventory by job <span class="tg">click a job to open it</span></h2><div class="bd"><table class="skt">${head1('Job Name')}${JR.map(r=>trow(esc(r.j)+` <span class="tg">${r.SR.length} spec${r.SR.length>1?'s':''}</span>`,r.jt,{n:r.jc,by:r.by},'cl',`data-j="${esc(r.j)}"`)).join('')||'<tr><td colspan="9" style="text-align:center;padding:16px">Nothing in inventory</td></tr>'}</table></div>`;
    document.querySelectorAll('#it tr.cl').forEach(r=>r.onclick=()=>{$('#j').value=r.dataset.j;$('#s').innerHTML=selOpts(jmSpecs(r.dataset.j),'All specs');run()});$('#il').style.display='none'}
   else{const r=JR[0];$('#it').innerHTML=r&&r.SR.length>1?`<h2>${esc(jf)} by job spec</h2><div class="bd"><table class="skt">${head1('Job Spec')}${r.SR.map(x=>trow(esc(x.sp||'-'),x.g,x.c)).join('')}</table></div>`:'';$('#it').style.display=r&&r.SR.length>1?'':'none';
