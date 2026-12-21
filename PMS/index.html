@@ -1887,6 +1887,7 @@ VIEWS.users=async()=>{const cc=async p=>{const {data,error}=await p;if(error)thr
     await VIEWS.users();note('Saved changes for '+uid8(u)+'.')}catch(e){sv.disabled=false;note(cleanErr(e.message),null,true)}};
   let arm=false;rp.onclick=async()=>{if(!arm){arm=true;rp.textContent='Click again to confirm';setTimeout(()=>{arm=false;rp.textContent='Reset password'},4000);return}const pw=gen();try{await inv({action:'reset_password',user_id:id,password:pw});note('New temporary password for '+uid8(u)+' (shown once):',pw)}catch(e){note(cleanErr(e.message),null,true)}arm=false;rp.textContent='Reset password'}});
 };
+let INVW=true;
 VIEWS.inventory=()=>{
  skCss();const fN=n=>Math.round(+n||0).toLocaleString('en-IN');
  $('#main').innerHTML=`<style>.dsh.iv .pb select{min-width:200px}.ivg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 12px}.ivc{border-radius:14px;border:2px solid #d9b341;background:linear-gradient(150deg,#12306f,#0b2150);color:#fff;padding:10px 14px;box-shadow:0 4px 14px rgba(0,0,0,.3);min-height:112px;display:flex;flex-direction:column;justify-content:center}
@@ -1895,7 +1896,7 @@ VIEWS.inventory=()=>{
  .ivc.ns b{font-size:20px;color:#ffb4a8}.ivc{position:relative}.ivc .hd{display:flex;align-items:center;gap:10px}.ivc .ico{width:54px;height:54px;flex:none;border-radius:11px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}.ivc .ico svg{width:46px;height:46px}.ivc.can .ico{background:rgba(11,34,80,.16);box-shadow:inset 0 0 0 1px rgba(11,34,80,.25)}.ivc .ico.cn{width:62px;height:52px;background:transparent!important;overflow:hidden;box-shadow:none!important}.ivc .ico.cn img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block}.ivc.lim{border-color:#f87171;box-shadow:0 0 0 2px rgba(248,113,113,.55),0 4px 14px rgba(0,0,0,.3)}.ivc .lb{position:absolute;top:-9px;right:12px;background:#f87171;color:#fff;font-size:10px;font-weight:800;padding:1px 9px;border-radius:999px;letter-spacing:.5px}
  .dsh.iv .skt td.nn{color:#ffb4a8}.dsh.iv .skt tr.cl{cursor:pointer}.dsh.iv .skt td.pc{font-weight:800;color:#f0cf6a}.dsh.iv .skt tbody tr td.cn{font-weight:800;color:#6b3410;background:#ffb98a!important}.dsh.iv .skt td.l{text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  @media(max-width:1100px){.ivg{grid-template-columns:repeat(2,1fr)}}</style>
- <div class="dsh sk iv"><div class="pb">${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}<span class="bt" style="margin-left:auto;display:flex;gap:8px"><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></div>
+ <div class="dsh sk iv"><div class="pb">${fl('j','Job Name',selOpts(jmJobs(),'All jobs'))}${fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))}<label>Include WIP<span class="seg" id="ivw"><button type="button" data-w="1">YES</button><button type="button" data-w="0">NO</button></span></label><span class="bt" style="margin-left:auto;display:flex;gap:8px"><button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></span></div>
  <div class="ivg" id="ik"></div><div class="ivg" id="ip"></div><div class="dcard" id="it"></div><div class="dcard" id="il"></div></div>`;
  const PN={b:'Body',l:'Lid',t:'Bottom'},PK={b:'BODY',l:'LID',t:'BOTTOM'},PF={b:'body',l:'lid',t:'bottom'},PI={b:'🥫',l:'🔘',t:'⚪'};
 
@@ -1918,7 +1919,8 @@ VIEWS.inventory=()=>{
   const okF=x=>!/^INSTOCK/i.test(x.no||'')&&(!jf||x.job===jf)&&(!sf||x.spec===sf);
   const LL=x=>{const v=skidLeft(x);return isFinite(v)?Math.max(0,Math.round(v)):0},unk=SKIDS.filter(x=>skidStatus(x)!=='Used'&&okF(x)&&!isFinite(skidLeft(x))).length;
   const old=x=>skidStatus(x)==='Instock'&&dd(TODAY,x.date)>rv('non_moving_months')*30;
-    const d=SKIDS.filter(x=>skidStatus(x)!=='Used'&&okF(x));
+    const d=SKIDS.filter(x=>skidStatus(x)!=='Used'&&(INVW||skidStatus(x)!=='WIP')&&okF(x));
+  document.querySelectorAll('#ivw button').forEach(b=>b.classList.toggle('on',(b.dataset.w==='1')===INVW));
   const mk=()=>({i:0,w:0,sh:0,kg:0,pc:0,ns:0,req:false}),D={};
   const gs=(j,sp)=>{const J=D[j]||(D[j]={});return J[sp]||(J[sp]={b:mk(),l:mk(),t:mk()})};
   SKIDS.forEach(x=>{if(!okF(x))return;const g=gs(x.job||'(no job)',x.spec||''),c=(x.comp||'').toUpperCase();['b','l','t'].forEach(k=>{if(c.includes(PK[k]))g[k].req=true})});
@@ -1931,7 +1933,7 @@ VIEWS.inventory=()=>{
    cans+=jc;JR.push({j,jt,jc,SR,by:SR.length===1?SR[0].c.by:''})});
   const one=jf&&JR.length===1,by1=one?JR[0].by:'',sheets=d.reduce((a,x)=>a+LL(x),0);
   const scope=jf?esc(jf)+(sf?' · '+esc(sf):''):'All jobs';
-  $('#ik').innerHTML=`<div class="ivc"><div class="hd">${ic('k')}<span class="t">Skids in inventory</span></div><b>${fN(d.length)}</b><i>${scope}${unk?` · ${unk} without sheet size`:''}</i></div><div class="ivc"><div class="hd">${ic('h')}<span class="t">Sheets left</span></div><b>${fN(sheets)}</b><i>on Instock + WIP skids</i></div><div class="ivc"><div class="hd">${ic('w')}<span class="t">Net kg</span></div><b>${fN(d.reduce((a,x)=>a+(+x.net||0),0))}</b><i>skid net weight</i></div><div class="ivc"><div class="hd">${ic('n')}<span class="t">Non-moving</span></div><b>${fN(d.filter(old).length)}</b><i>Instock older than ${rv('non_moving_months')} months</i></div>`;
+  $('#ik').innerHTML=`<div class="ivc"><div class="hd">${ic('k')}<span class="t">Skids in inventory</span></div><b>${fN(d.length)}</b><i>${scope}${unk?` · ${unk} without sheet size`:''}</i></div><div class="ivc"><div class="hd">${ic('h')}<span class="t">Sheets left</span></div><b>${fN(sheets)}</b><i>on ${INVW?'Instock + WIP':'Instock only'} skids</i></div><div class="ivc"><div class="hd">${ic('w')}<span class="t">Net kg</span></div><b>${fN(d.reduce((a,x)=>a+(+x.net||0),0))}</b><i>skid net weight</i></div><div class="ivc"><div class="hd">${ic('n')}<span class="t">Non-moving</span></div><b>${fN(d.filter(old).length)}</b><i>Instock older than ${rv('non_moving_months')} months</i></div>`;
   const lk=one&&by1?{Body:'b',Lid:'l',Bottom:'t'}[by1]:'';
   const cardP=k=>{const o=TT[k];if(!o.req)return `<div class="ivc p"><div class="hd">${ic(k)}<span class="t">${PN[k]}</span></div><b>-</b><i>not used by this job</i></div>`;return `<div class="ivc p${lk===k?' lim':''}"><div class="hd">${ic(k)}<span class="t">${PN[k]} pieces possible</span></div>${lk===k?'<span class="lb">LIMITING</span>':''}${o.ns&&!o.pc?'<b style="font-size:20px;color:#ffb4a8">Enter slitting</b>':`<b>${fN(o.pc)}</b>`}<i><u>${o.i}</u> Instock · <em>${o.w}</em> WIP skids &nbsp;|&nbsp; ${fN(o.sh)} sheets · ${fN(o.kg)} kg</i></div>`};
   $('#ip').innerHTML=['b','l','t'].map(cardP).join('')+`<div class="ivc can"><div class="hd">${ic('c')}<span class="t">CANs you can produce</span></div><b>${fN(cans)}</b><i>${one&&by1?'limited by '+by1:jf?'sum of all specs':'sum of all jobs'} · 1 Body + 1 Lid (+ Bottom) per CAN</i></div>`;
@@ -1945,7 +1947,7 @@ VIEWS.inventory=()=>{
   else{const r=JR[0];$('#it').innerHTML=r&&r.SR.length>1?`<h2>${esc(jf)} by job spec</h2><div class="bd"><table class="skt">${head1('Job Spec')}${r.SR.map(x=>trow(esc(x.sp||'-'),x.g,x.c)).join('')}</table></div>`:'';$('#it').style.display=r&&r.SR.length>1?'':'none';
    const rows=d.map(x=>{const L=LL(x),c=(x.comp||'').toUpperCase(),pcs=k=>{if(!c.includes(PK[k]))return '';const ly=lay(x,PF[k]);return ly?fN(L*ly[PF[k]]):'<span class="nn">Enter slitting</span>'};return [x.no,x.date,esc(x.vendor),esc(x.job),esc(x.spec),x.comp,skidStatus(x)==='WIP'?'WIP':'Instock',fN(L),pcs('b'),pcs('l'),pcs('t'),old(x)?'Non-moving':'']}),h=['Skid No','Date','Vendor','Job Name','Job Spec','Components','Status','Sheets left','Body possible','Lid possible','Bottom possible','Flag'];
    $('#il').style.display='';$('#il').innerHTML=`<h2>Skids inside <span class="tg">${d.length} skids · ${fN(sheets)} sheets left</span></h2><div class="bd" style="max-height:300px"><table class="skt"><thead><tr>${h.map((x,i)=>`<th class="${i<7?'l':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="dr">${r.map((v,i)=>`<td class="${i<7?'l':'n'} ${v==='Instock'?'i':v==='WIP'?'w':v==='Non-moving'?'nn':''}">${v}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="12" style="text-align:center;padding:14px">No skids</td></tr>'}</tbody></table></div>`}};
- $('#j').onchange=()=>{$('#s').innerHTML=selOpts(jmSpecs($('#j').value),'All specs');run()};$('#s').onchange=run;
+ $('#j').onchange=()=>{$('#s').innerHTML=selOpts(jmSpecs($('#j').value),'All specs');run()};$('#s').onchange=run;document.querySelectorAll('#ivw button').forEach(b=>b.onclick=()=>{INVW=b.dataset.w==='1';run()});
  $('#ex').onclick=()=>dlcsv('Inventory_'+TODAY,csv);$('#pr').onclick=()=>window.print();run()};
 
 /* stock ledger per job (CAN only): FG+SFG made - dispatched */
