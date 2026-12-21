@@ -1654,7 +1654,7 @@ function skCss(){if(!document.getElementById('skcss')){const st=document.createE
 .dsh.sk{height:auto;min-height:0}
 .dsh.sk .pb{gap:8px 10px}.dsh.sk .pb label{gap:6px}.dsh.sk .pb select{padding:5px 8px;max-width:135px}.dsh.sk .pb .seg{margin:0}.dsh.sk .pb label{white-space:nowrap}
 .dsh.sk .sk4{display:flex;justify-content:center;gap:16px;flex-wrap:wrap}
-.dsh.sk .sk4 .dkc{width:250px;cursor:pointer;justify-content:center}.dsh.sk .sk4 .dkc:hover{transform:none;border-color:#5aa2ff}.dsh.sk .sk4 .dkc.sel{border-color:#5aa2ff;box-shadow:0 0 0 2px #5aa2ff,0 5px 14px rgba(0,0,0,.35)}
+.dsh.sk .sk4 .dkc{width:250px;cursor:pointer;justify-content:center}.dsh.sk .sk4 .dkc:hover{transform:none;border-color:#5aa2ff}.dsh.sk .sk4 .dkc.sel{border-color:#f0cf6a;box-shadow:0 0 0 2px #f0cf6a,0 0 18px rgba(240,207,106,.45);background:linear-gradient(135deg,#1c4a96,#15366f)}.dsh.sk .sk4 .dkc.sel::after{content:'SELECTED';position:absolute;top:-9px;right:12px;background:#f0cf6a;color:#13294f;font-size:10px;font-weight:800;padding:1px 8px;border-radius:999px}.dsh.sk .sk4 .dkc{position:relative}.dsh.sk .skt td.hl{background:rgba(240,207,106,.13)!important}.dsh.sk .skt th.hlh{background:#f0cf6a!important;color:#13294f!important}
 .dsh.sk.det #skb{max-height:340px}.dsh.sk #skdc .bd{max-height:360px}.dsh.sk .skt td.l{text-align:left}.dsh.sk #skdc .skt td,.dsh.sk #skdc .skt th{font-size:12px;padding:5px 6px}.dsh.sk #skdc .skt td.l{max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dsh.sk .skt tr.dr:hover td{background:rgba(90,162,255,.12)!important}
 .dsh.sk .sk4 .dkc b{font-size:26px}.dsh.sk .sk4 .dic{width:44px;height:44px;font-size:23px}
 .dsh.sk .sk4 .u b{color:#9db8e8}.dsh.sk .sk4 .i b{color:#34d399}.dsh.sk .sk4 .w b{color:#fbbf24}
@@ -1707,6 +1707,10 @@ VIEWS.skids=()=>{
   csv=[h];JL.forEach(g=>Object.values(g.S).sort((a,b)=>a.spec.localeCompare(b.spec)).forEach(p=>csv.push(row(g.job,p.spec,p.t))));csv.push(row('TOTAL','',T));
   const tog=(j,on)=>{on?SKX.add(j):SKX.delete(j);document.querySelectorAll('#skb tr.jb').forEach(r=>{if(r.dataset.j===j)r.classList.toggle('open',on)});document.querySelectorAll('#skb tr.sp').forEach(r=>{if(r.dataset.p===j)r.style.display=on?'':'none'})};
   if(SKJ&&!keys.includes(SKJ)){SKJ='';SKP='';SKC=''}
+  if(SKS){const k='ruiw'.indexOf(SKS),tb=document.querySelector('#skb table'),hr=tb.tHead.rows;
+   hr[0].querySelectorAll('th.g')[k].classList.add('hl','hlh');
+   [2*k,2*k+1].forEach(i=>hr[1].cells[i].classList.add('hl','hlh'));
+   tb.querySelectorAll('tbody tr').forEach(r=>[1+2*k,2+2*k].forEach(i=>r.cells[i]&&r.cells[i].classList.add('hl')))}
   document.querySelectorAll('#skb tr.jb .ch').forEach(c=>c.onclick=e=>{e.stopPropagation();const j=c.closest('tr').dataset.j;tog(j,!SKX.has(j))});
   document.querySelectorAll('#skb tr.jb').forEach(r=>r.onclick=()=>{const j=r.dataset.j;if(SKJ===j&&!SKP){SKJ='';SKP='';SKC=''}else{SKJ=j;SKP='';SKC='';SKX.add(j);if(!SKS)SKS='r'}run()});
   document.querySelectorAll('#skb tr.cp').forEach(r=>r.onclick=()=>{const j=r.dataset.p,sp=r.dataset.sp,c=r.dataset.cp;if(SKJ===j&&SKP===sp&&SKC===c){SKJ='';SKP='';SKC=''}else{SKJ=j;SKP=sp;SKC=c;if(!SKS)SKS='r'}run()});
