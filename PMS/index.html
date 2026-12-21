@@ -1915,7 +1915,7 @@ VIEWS.inventory=()=>{
  let csv=[];
  const run=()=>{const jf=$('#j').value,sf=$('#s').value;
   const lay=(k,part)=>{const r=SLITS.filter(t=>{const sk=SKIDS.find(x=>x.no===t.skid);if(!sk)return false;const J=slJ(t,sk);return J.job===k.job&&J.spec===k.spec&&(+t[part]||0)>0}).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)[0];return r||null};
-  const okF=x=>(!jf||x.job===jf)&&(!sf||x.spec===sf);
+  const okF=x=>!/^INSTOCK/i.test(x.no||'')&&(!jf||x.job===jf)&&(!sf||x.spec===sf);
   const LL=x=>{const v=skidLeft(x);return isFinite(v)?Math.max(0,Math.round(v)):0},unk=SKIDS.filter(x=>skidStatus(x)!=='Used'&&okF(x)&&!isFinite(skidLeft(x))).length;
   const old=x=>skidStatus(x)==='Instock'&&dd(TODAY,x.date)>rv('non_moving_months')*30;
     const d=SKIDS.filter(x=>skidStatus(x)!=='Used'&&okF(x));
