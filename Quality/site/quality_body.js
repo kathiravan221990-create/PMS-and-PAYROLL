@@ -21,14 +21,14 @@ function go(v){VIEW=v;document.querySelectorAll('aside nav button').forEach(b=>b
 const VIEWS={};
 /* ---------------- QUALITY tile: Job Master + Job Calculator (weights feed Scrap) ---------------- */
 let JM=[];
-const JM_LID=['SLIP','PLUG','NECK LID','INNER TYPE'],JM_THK=[0.17,0.18,0.19,0.20,0.21,0.22,0.23,0.24];
+const JM_LID=['SLIP','PLUG','NECK LID','INNER TYPE','FLIP'],JM_THK=[0.17,0.18,0.19,0.20,0.21,0.22,0.23,0.24];
 const r2=x=>Math.round(x*100)/100;
 // weights exactly as the Quality sheet: body = W x H x T x 0.785 / 100 (g); lid / bottom = base weight / base thickness x thickness
-const jmBody=j=>j.bw&&j.bh&&j.bt?r2(j.bw*j.bh*j.bt*0.785/100):(j.wb||null);
+const jmBody=j=>j.nb?0:j.bw&&j.bh&&j.bt?r2(j.bw*j.bh*j.bt*0.785/100):(j.wb||null);
 const jmScale=(base,bt,t)=>base&&bt&&t?r2(base/bt*t):null;
-const jmLid=j=>jmScale(j.lbw,j.lbt,j.lt)??j.wl??null, jmBot=j=>jmScale(j.tbw,j.tbt,j.tt)??j.wt??null;
-const jmComplete=j=>!!(jmBody(j)&&jmLid(j)&&jmBot(j));
-const jmMissing=j=>[!jmBody(j)&&'Body',!jmLid(j)&&'Lid',!jmBot(j)&&'Bottom'].filter(Boolean);
+const jmLid=j=>j.nl?0:(jmScale(j.lbw,j.lbt,j.lt)??j.wl??null), jmBot=j=>j.nt?0:(jmScale(j.tbw,j.tbt,j.tt)??j.wt??null);
+const jmComplete=j=>jmBody(j)!=null&&jmLid(j)!=null&&jmBot(j)!=null;
+const jmMissing=j=>[jmBody(j)==null&&'Body',jmLid(j)==null&&'Lid',jmBot(j)==null&&'Bottom'].filter(Boolean);
 const jmFind=(sh,jb,sp)=>JM.find(j=>j.shape===sh&&j.job===jb&&String(j.spec).toLowerCase()===String(sp).toLowerCase());
 // the Shape > Job Name > Job Spec drop-downs on every entry screen come from this master
 function syncShapes(){const o={};JM.forEach(j=>{((o[j.shape]=o[j.shape]||{})[j.job]=o[j.shape][j.job]||[]).includes(j.spec)||o[j.shape][j.job].push(j.spec)});MOCK.shapes=o}
@@ -45,7 +45,7 @@ VIEWS.quality=()=>{
  const load=()=>{const t=$('#es').value.toLowerCase(),sh=$('#sh').value,s=$('#st').value;
   const d=JM.filter(j=>(!sh||j.shape===sh)&&(!t||(j.job+' '+j.spec).toLowerCase().includes(t))&&(!s||(s==='ok'?jmComplete(j)&&!j.draft:s==='miss'?!jmComplete(j):!!j.draft)));
   $('#el').innerHTML=`<div class="scroll"><table><tr><th>Shape</th><th>Job Name</th><th>Job Spec</th><th>Height</th><th>Lid type</th><th>Body blank</th><th>Body g</th><th>Lid g</th><th>Bottom g</th><th>With lid g</th><th>Without lid g</th><th>Picture</th><th>Status</th><th>Actions</th></tr>
-  ${d.map(j=>{const b=jmBody(j),l=jmLid(j),t=jmBot(j),m=jmMissing(j);return `<tr><td>${j.shape}</td><td>${esc(j.job)}</td><td>${esc(j.spec)}</td><td>${j.ht??''}</td><td>${j.lid||''}</td><td>${j.bw?`${j.bw}×${j.bh}×${j.bt}`:''}</td><td>${b??''}</td><td>${l??''}</td><td>${t??''}</td><td>${b&&l&&t?r2(b+l+t):''}</td><td>${b&&t?r2(b+t):''}</td><td>${j.img?'<span class="tag ok">yes</span>':'<span class="tag">no</span>'}</td>
+  ${d.map(j=>{const b=jmBody(j),l=jmLid(j),t=jmBot(j),m=jmMissing(j);return `<tr><td>${j.shape}</td><td>${esc(j.job)}</td><td>${esc(j.spec)}</td><td>${j.ht??''}</td><td>${j.lid||''}</td><td>${j.nb?'No body':j.bw?`${j.bw}×${j.bh}×${j.bt}`:''}</td><td>${b??''}</td><td>${l??''}</td><td>${t??''}</td><td>${b!=null&&l!=null&&t!=null?r2(b+l+t):''}</td><td>${b!=null&&t!=null?r2(b+t):''}</td><td>${j.img?'<span class="tag ok">yes</span>':'<span class="tag">no</span>'}</td>
   <td>${j.draft?'<span class="tag warn">New - needs details</span>':m.length?`<span class="tag bad">Missing ${m.join(', ')}</span>`:'<span class="tag ok">Complete</span>'}</td><td>${ib('eye','View',`data-e="${j.id}"`)}${ib('edit','Edit',`data-ed="${j.id}"`)}</td></tr>`}).join('')}</table></div><div class="mut">${d.length} shown · Weights feed the Scrap calculation (component count = scrap kg ÷ single component weight)</div>`;
   document.querySelectorAll('[data-e],[data-ed]').forEach(a=>a.onclick=()=>jmForm(JM.find(x=>x.id==(a.dataset.e||a.dataset.ed))))};
  load();$('#eg').onclick=load;$('#es').oninput=load;$('#sh').onchange=load;$('#st').onchange=load;$('#en').onclick=()=>jmForm(null)};
@@ -58,29 +58,29 @@ function jmForm(e){const isNew=!e;$('#ttl').innerHTML=I('open')+' '+(isNew?'New 
   <label>Job Spec (L x B x H or DIA x H)<input id="sp" value="${v('spec')}" placeholder="115x95x27"></label><label>Height (auto from spec)<input id="ht" readonly></label>
   <label>Lid type<select id="ld"><option value="">— pick —</option>${JM_LID.map(s=>`<option ${e?.lid===s?'selected':''}>${s}</option>`).join('')}</select></label>
   <label>Job picture<input id="pic" type="file" accept="image/*"></label></div><div class="mut" id="picn" style="margin-top:6px">${e?.img?'Picture on file: '+esc(e.img):'No picture yet'}</div></div>
- <div class="card"><h2>2. Body blank</h2><div class="fg"><label>Width (mm)<input id="bw" type="number" step="0.01" value="${v('bw')}"></label><label>Height (mm)<input id="bh" type="number" step="0.01" value="${v('bh')}"></label><label>Thickness (mm)${thk('bt',e?.bt)}</label><label>Body weight g (auto)<input id="wb" readonly></label></div>
+ <div class="card"><h2>2. Body blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nb" ${e?.nb?'checked':''} style="width:auto"> No body (the bottom is shaped to make this job)</label><div class="fg"><label>Width (mm)<input id="bw" type="number" step="0.01" value="${v('bw')}"></label><label>Height (mm)<input id="bh" type="number" step="0.01" value="${v('bh')}"></label><label>Thickness (mm)${thk('bt',e?.bt)}</label><label>Body weight g (auto)<input id="wb" readonly></label></div>
   <div class="mut" style="margin-top:6px">Body weight = Width × Height × Thickness × 0.785 ÷ 100</div></div>
- <div class="card"><h2>3. Lid blank</h2><div class="fg"><label>Width (mm)<input id="lw" type="number" step="0.01" value="${v('lw')}"></label><label>Height (mm)<input id="lh" type="number" step="0.01" value="${v('lh')}"></label><label>Thickness (mm)${thk('lt',e?.lt)}</label><label>Lid weight g (auto)<input id="wl" readonly></label>
+ <div class="card"><h2>3. Lid blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nl" ${e?.nl?'checked':''} style="width:auto"> No lid (body-only job)</label><div class="fg"><label>Width (mm)<input id="lw" type="number" step="0.01" value="${v('lw')}"></label><label>Height (mm)<input id="lh" type="number" step="0.01" value="${v('lh')}"></label><label>Thickness (mm)${thk('lt',e?.lt)}</label><label>Lid weight g (auto)<input id="wl" readonly></label>
   <label>Base thickness (mm)${thk('lbt',e?.lbt)}</label><label>Base weight g (measured)<input id="lbw" type="number" step="0.01" value="${v('lbw')}"></label></div>
   <div class="mut" style="margin-top:6px">Lid weight = Base weight ÷ Base thickness × Thickness. Weigh one lid blank and enter it as the base.</div></div>
- <div class="card"><h2>4. Bottom blank</h2><div class="fg"><label>Width (mm)<input id="tw" type="number" step="0.01" value="${v('tw')}"></label><label>Height (mm)<input id="th" type="number" step="0.01" value="${v('th')}"></label><label>Thickness (mm)${thk('tt',e?.tt)}</label><label>Bottom weight g (auto)<input id="wt" readonly></label>
+ <div class="card"><h2>4. Bottom blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nt" ${e?.nt?'checked':''} style="width:auto"> No bottom (lid-only job, e.g. shoulder)</label><div class="fg"><label>Width (mm)<input id="tw" type="number" step="0.01" value="${v('tw')}"></label><label>Height (mm)<input id="th" type="number" step="0.01" value="${v('th')}"></label><label>Thickness (mm)${thk('tt',e?.tt)}</label><label>Bottom weight g (auto)<input id="wt" readonly></label>
   <label>Base thickness (mm)${thk('tbt',e?.tbt)}</label><label>Base weight g (measured)<input id="tbw" type="number" step="0.01" value="${v('tbw')}"></label></div></div>
  <div class="card"><h2>5. Totals (auto)</h2><div class="fg"><label>With lid g<input id="r1" readonly></label><label>Without lid g<input id="r2" readonly></label><label>Height with lid<input id="r3" readonly></label><label>Height without lid (− 3)<input id="r4" readonly></label></div>
   <div id="warn"></div><div class="row noprint" style="margin-top:14px"><button class="b g" id="sv2">${bt('save',isNew?'Save job':'Save changes')}</button><button class="b l" id="cx">${bt('x','Cancel')}</button></div></div>`;
  const n=i=>+$(i).value||0,val=i=>$(i).value;
  const calc=()=>{const sp=val('#sp').toLowerCase().replace(/\s/g,'').split('x').pop(),h=+sp||'';$('#ht').value=h;
-  const J={bw:n('#bw'),bh:n('#bh'),bt:n('#bt'),lbw:n('#lbw'),lbt:n('#lbt'),lt:n('#lt'),tbw:n('#tbw'),tbt:n('#tbt'),tt:n('#tt')};const b=jmBody(J),l=jmScale(J.lbw,J.lbt,J.lt),t=jmScale(J.tbw,J.tbt,J.tt);
-  $('#wb').value=b??'';$('#wl').value=l??'';$('#wt').value=t??'';$('#r1').value=b&&l&&t?r2(b+l+t):'';$('#r2').value=b&&t?r2(b+t):'';$('#r3').value=h;$('#r4').value=h?h-3:'';
-  const m=[!b&&'Body',!l&&'Lid',!t&&'Bottom'].filter(Boolean);$('#warn').innerHTML=m.length?`<div class="msg err" style="margin-top:8px">Weight missing for: ${m.join(', ')}. The job is saved, but Scrap calculation cannot use it until these are filled.</div>`:''};
+  const J={bw:n('#bw'),bh:n('#bh'),bt:n('#bt'),lbw:n('#lbw'),lbt:n('#lbt'),lt:n('#lt'),tbw:n('#tbw'),tbt:n('#tbt'),tt:n('#tt'),nb:$('#nb').checked,nl:$('#nl').checked,nt:$('#nt').checked};const b=jmBody(J),l=J.nl?0:jmScale(J.lbw,J.lbt,J.lt),t=J.nt?0:jmScale(J.tbw,J.tbt,J.tt);
+  $('#wb').value=b??'';$('#wl').value=l??'';$('#wt').value=t??'';$('#r1').value=b!=null&&l!=null&&t!=null?r2(b+l+t):'';$('#r2').value=b!=null&&t!=null?r2(b+t):'';$('#r3').value=h;$('#r4').value=h?h-3:'';
+  ['bw','bh','bt','wb'].forEach(i=>{const el=$('#'+i);if(el)el.disabled=J.nb});['lw','lh','lt','lbw','lbt','wl'].forEach(i=>{const el=$('#'+i);if(el)el.disabled=J.nl});['tw','th','tt','tbw','tbt','wt'].forEach(i=>{const el=$('#'+i);if(el)el.disabled=J.nt});const m=[b==null&&'Body',l==null&&'Lid',t==null&&'Bottom'].filter(Boolean);$('#warn').innerHTML=m.length?`<div class="msg err" style="margin-top:8px">Weight missing for: ${m.join(', ')}. The job is saved, but Scrap calculation cannot use it until these are filled.</div>`:''};
  document.querySelectorAll('#main input,#main select').forEach(i=>i.oninput=i.onchange=calc);calc();
  $('#pic').onchange=()=>{const f=$('#pic').files[0];$('#picn').textContent=f?'Picture selected: '+f.name:''};
  $('#bk').onclick=$('#cx').onclick=()=>go('quality');
  $('#sv2').onclick=()=>{if(!val('#sh')||!val('#jb').trim()||!val('#sp').trim())return toast('Enter shape, job name and job spec',true);
-  const f=$('#pic').files[0];const rec={shape:val('#sh'),job:val('#jb').trim().toUpperCase(),spec:val('#sp').trim(),lid:val('#ld'),ht:+val('#ht')||null,bw:n('#bw')||null,bh:n('#bh')||null,bt:n('#bt')||null,lw:n('#lw')||null,lh:n('#lh')||null,lt:n('#lt')||null,tw:n('#tw')||null,th:n('#th')||null,tt:n('#tt')||null,lbt:n('#lbt')||null,lbw:n('#lbw')||null,tbt:n('#tbt')||null,tbw:n('#tbw')||null,img:f?f.name:e?.img,draft:false};
+  const f=$('#pic').files[0];const rec={shape:val('#sh'),job:val('#jb').trim().toUpperCase(),spec:val('#sp').trim(),lid:val('#ld'),ht:+val('#ht')||null,bw:n('#bw')||null,bh:n('#bh')||null,bt:n('#bt')||null,lw:n('#lw')||null,lh:n('#lh')||null,lt:n('#lt')||null,tw:n('#tw')||null,th:n('#th')||null,tt:n('#tt')||null,lbt:n('#lbt')||null,lbw:n('#lbw')||null,tbt:n('#tbt')||null,tbw:n('#tbw')||null,img:f?f.name:e?.img,draft:false,nb:$('#nb').checked,nl:$('#nl').checked,nt:$('#nt').checked};
   if(isNew&&jmFind(rec.shape,rec.job,rec.spec)&&!jmFind(rec.shape,rec.job,rec.spec).draft)return toast('This job spec already exists - edit it instead',true);
   const ex=e||jmFind(rec.shape,rec.job,rec.spec);
   const wb=jmBody(rec),wl=jmScale(rec.lbw,rec.lbt,rec.lt),wt=jmScale(rec.tbw,rec.tbt,rec.tt);
-  R('job_master_save',{p:{job_spec_id:ex?ex.id:null,shape:rec.shape,job:rec.job,spec:rec.spec,lid_type:rec.lid,height:rec.ht,body_w:rec.bw,body_h:rec.bh,body_t:rec.bt,lid_w:rec.lw,lid_h:rec.lh,lid_t:rec.lt,bot_w:rec.tw,bot_h:rec.th,bot_t:rec.tt,wt_body:wb,wt_lid:wl,wt_bottom:wt,body_base_t:rec.bt,body_base_wt:wb,lid_base_t:rec.lbt,lid_base_wt:rec.lbw,bot_base_t:rec.tbt,bot_base_wt:rec.tbw,picture_name:rec.img||null}}).then(async({error})=>{if(error)return toast(cleanErr(error.message),true);toast('Saved');await hydrate();go('quality')})}}
+  R('job_master_save',{p:{job_spec_id:ex?ex.id:null,shape:rec.shape,job:rec.job,spec:rec.spec,lid_type:rec.lid,height:rec.ht,body_w:rec.bw,body_h:rec.bh,body_t:rec.bt,lid_w:rec.lw,lid_h:rec.lh,lid_t:rec.lt,bot_w:rec.tw,bot_h:rec.th,bot_t:rec.tt,wt_body:wb,wt_lid:wl,wt_bottom:wt,body_base_t:rec.bt,body_base_wt:wb,lid_base_t:rec.lbt,lid_base_wt:rec.lbw,bot_base_t:rec.tbt,bot_base_wt:rec.tbw,picture_name:rec.img||null,no_body:rec.nb,no_lid:rec.nl,no_bottom:rec.nt}}).then(async({error})=>{if(error)return toast(cleanErr(error.message),true);toast('Saved');await hydrate();go('quality')})}}
 
 /* ---------------- Job Calculator (sheet layout -> scrap per sheet) ---------------- */
 const JC_SAVED={};
@@ -109,7 +109,7 @@ VIEWS.jobcalc=()=>{
 async function hydrate(){
  const [jm,jc]=await Promise.all([R('job_master_list'),R('job_calc_list')]);
  if(jm.error)throw jm.error;
- JM=(jm.data||[]).map(o=>({id:o.job_spec_id,shape:o.shape,job:String(o.job).trim(),spec:o.spec,lid:o.lid_type||'',ht:o.height,bw:o.body_w,bh:o.body_h,bt:o.body_t,lw:o.lid_w,lh:o.lid_h,lt:o.lid_t,tw:o.bot_w,th:o.bot_h,tt:o.bot_t,wb:o.wt_body,wl:o.wt_lid,wt:o.wt_bottom,bbt:o.body_base_t,bbw:o.body_base_wt,lbt:o.lid_base_t,lbw:o.lid_base_wt,tbt:o.bot_base_t,tbw:o.bot_base_wt,img:o.picture_name,draft:!!o.is_draft}));
+ JM=(jm.data||[]).map(o=>({id:o.job_spec_id,shape:o.shape,job:String(o.job).trim(),spec:o.spec,lid:o.lid_type||'',ht:o.height,bw:o.body_w,bh:o.body_h,bt:o.body_t,lw:o.lid_w,lh:o.lid_h,lt:o.lid_t,tw:o.bot_w,th:o.bot_h,tt:o.bot_t,wb:o.wt_body,wl:o.wt_lid,wt:o.wt_bottom,bbt:o.body_base_t,bbw:o.body_base_wt,lbt:o.lid_base_t,lbw:o.lid_base_wt,tbt:o.bot_base_t,tbw:o.bot_base_wt,img:o.picture_name,draft:!!o.is_draft,nb:!!o.no_body,nl:!!o.no_lid,nt:!!o.no_bottom}));
  syncShapes();
  Object.keys(JC_SAVED).forEach(k=>delete JC_SAVED[k]);(jc.data||[]).forEach(x=>{JC_SAVED[x.job_spec_id]={L:x.L,B:x.B,W:x.W,nb:x.nb,nl:x.nl,nt:x.nt,sg:x.sg}})}
 function showLogin(msg){$('#app').innerHTML=`<div class="login-wrap"><div class="login"><img src="__LOGO__" alt="Classic Pack"><h1>CP QUALITY</h1><div class="sub">Sign in to continue</div>
