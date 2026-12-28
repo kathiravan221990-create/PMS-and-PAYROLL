@@ -2044,6 +2044,9 @@ function blankFlow(st,end){const M=new Map(),G=(j,sp,c)=>{const k=jsk(j,sp)+'|'+
  SLITS.forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(!k)return;const J=slJ(r,k),ins=/^INSTOCK/i.test(r.skid||'');
   BLKC.forEach(c=>{const f=BLKF[c],n=ins?(+r[f[1]]||0):(+r[f[0]]||0)*(+r.count||0);if(!n)return;const o=G(J.job,J.spec,c);if(ins||r.date<=pre)o.o+=n;else if(r.date<=end)o.s+=n})});
  PROD.forEach(r=>{const q=(+r.actual||0)+(+r.scrap||0);if(!q)return;const cc=String(r.comp||'').toUpperCase(),cs=cc==='CAN'?['BODY']:BLKC.includes(cc)?[cc]:[];cs.forEach(c=>{const o=G(r.job,r.spec,c);if(r.date<=pre){if(r.date>STOCK_BASE)o.o-=q}else if(r.date<=end)o.u+=q})});
+ /* Bottom is not run as a separate production at Classic Pack: for a job spec with no BOTTOM production entry, the bottoms used = cans dispatched (1 bottom per can); the slit bottom pieces come from the Slitting tab */
+ const hasBP=new Set(PROD.filter(r=>String(r.comp||'').toUpperCase()==='BOTTOM'&&((+r.actual||0)+(+r.scrap||0))>0).map(r=>jsk(r.job,r.spec)));
+ M.forEach(o=>{if(o.comp!=='BOTTOM'||hasBP.has(jsk(o.job,o.spec)))return;if(pre>STOCK_BASE)o.o-=dispQ(o.job,o.spec,STOCK_BASE,pre);o.u+=dispQ(o.job,o.spec,pre>STOCK_BASE?pre:STOCK_BASE,end)});
  M.forEach(o=>o.c=o.o+o.s-o.u);return M}
 // CAN balance AFTER the given date
 const canClose=(j,sp,d)=>baseQ(j,sp,'CAN')+sumA(canProd(j,sp,STOCK_BASE,d),r=>r.actual)-dispQ(j,sp,STOCK_BASE,d);
