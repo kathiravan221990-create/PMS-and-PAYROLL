@@ -21,7 +21,7 @@ function go(v){VIEW=v;document.querySelectorAll('aside nav button').forEach(b=>b
 const VIEWS={};
 /* ---------------- QUALITY tile: Job Master + Job Calculator (weights feed Scrap) ---------------- */
 let JM=[];
-const JM_LID=['SLIP','PLUG','NECK LID','INNER TYPE','FLIP'],JM_THK=[0.17,0.18,0.19,0.20,0.21,0.22,0.23,0.24];
+const JM_LID=['SLIP','PLUG','NECK LID','INNER TYPE','FLIP'],JM_THK=[0.16,0.17,0.18,0.19,0.20,0.21,0.22,0.23,0.24,0.25],JV_THK=JM_THK;
 const r2=x=>Math.round(x*100)/100;
 // weights exactly as the Quality sheet: body = W x H x T x 0.785 / 100 (g); lid / bottom = base weight / base thickness x thickness
 const jmBody=j=>j.nb?0:j.bw&&j.bh&&j.bt?r2(j.bw*j.bh*j.bt*0.785/100):(j.wb||null);
@@ -46,24 +46,34 @@ function jmWtStrip(j){const f=v=>v==null?'—':r2(v)+' g';const b=jmBody(j),l=jm
 function jmCard(j){return `<div class="jpc"><div class="jph">${esc(j.job||'NEW JOB')}<small>${esc(j.spec||'')}${j.lid?' · '+esc(j.lid):''}</small></div><div class="jpp">${jmPicHtml(j)}</div><div class="jpw">${jmWtStrip(j)}</div></div>`}
 let JMV='list';
 /* ---------- single-job View (90% screen, print / PDF) ---------- */
-function jmViewHtml(j){
- const b=jmBody(j),l=jmLid(j),p=jmBot(j),n=v=>v==null||v===''?null:String(+(+v).toFixed(2)),t=v=>v==null||v===''?null:String(+(+v).toFixed(3));
+function jmViewHtml(j0,ed){
+ const ov=ed||{},j={...j0};['bt','lt','tt'].forEach(k=>{if(ov[k]!=null)j[k]=ov[k]});
+ const chg=k=>ed&&ov[k]!=null&&Math.abs(+ov[k]-+j0[k])>0.0004;
+ const b=jmBody(j),l=jmLid(j),p=jmBot(j),b0=jmBody(j0),l0=jmLid(j0),p0=jmBot(j0),n=v=>v==null||v===''?null:String(+(+v).toFixed(2)),t=v=>v==null||v===''?null:String(+(+v).toFixed(3));
  const f=v=>v==null?'':r2(v).toFixed(2),cell=(v,off)=>off?'<td class="y" style="background:#e5e7ec">—</td>':(v==null?'<td class="y"></td>':`<td>${v}</td>`);
  const wl=b!=null&&l!=null&&p!=null&&!j.nb&&!j.nl&&!j.nt?r2(b+l+p):null,wo=b!=null&&p!=null&&!j.nb&&!j.nt?r2(b+p):null;
- const wcell=(v,off)=>off?'<td class="w">—</td>':`<td class="w${v==null?' y':''}">${v==null?'':f(v)}</td>`;
- const row=(nm,w,h,th,bt,bw,wt,off)=>`<tr><td class="k">${nm}</td>${cell(n(w),off)}${cell(n(h),off)}${cell(t(th),off)}${cell(t(bt),off||bt==null)}${cell(bw==null?null:f(bw),off||bw==null)}${wcell(wt,off)}</tr>`;
+ const wcell=(v,off,old,c)=>off?'<td class="w">—</td>':`<td class="w${v==null?' y':''}${c?' ch':''}">${v==null?'':f(v)}${c&&old!=null?'<div class="was">was '+f(old)+'</div>':''}</td>`;
+ const thc=(k,off)=>{if(off)return '<td class="y" style="background:#e5e7ec">—</td>';if(!ed)return cell(t(j[k]),0);const cur=+j[k]||0,L=JV_THK.slice();if(cur&&!L.some(x=>Math.abs(x-cur)<.0004))L.push(cur),L.sort((a,c)=>a-c);const c=chg(k);
+  return `<td class="${c?'ch':''}"><select class="thk" data-k="${k}">${L.map(x=>`<option value="${x}"${Math.abs(x-cur)<.0004?' selected':''}>${x.toFixed(2)}</option>`).join('')}</select><div class="dfl">${c?'default '+(+j0[k]).toFixed(2):'default'}</div></td>`};
+ const row=(nm,w,h,k,bt,bw,wt,off,old)=>`<tr><td class="k">${nm}</td>${cell(n(w),off)}${cell(n(h),off)}${thc(k,off)}${cell(t(bt),off||bt==null)}${cell(bw==null?null:f(bw),off||bw==null)}${wcell(wt,off,old,chg(k))}</tr>`;
  const hl=j.ht?+j.ht:null,hw=hl,ho=hl!=null?r2(hl-3):null;
- return `<div class="jvp"><div class="jvb"><div><h1>${esc(j.job||'')}<small>Job spec ${esc(j.spec||'')} · Shape ${esc(j.shape||'')}${j.lid?' · Lid type '+esc(j.lid):''}${j.draft?' · NOT COMPLETE':''}</small></h1></div><div class="sp"><button id="jvpr">🖨 Print</button><button id="jvpd">⬇ Download PDF</button><button class="l" id="jved">✎ Edit</button><button class="l" id="jvcl">✕ Close</button></div></div>
+ const names={bt:'body',lt:'lid',tt:'bottom'},cl=['bt','lt','tt'].filter(chg),any=cl.length>0;
+ const note=cl.map(k=>names[k]+' '+(+j[k]).toFixed(2)+' mm (default '+(+j0[k]).toFixed(2)+' mm)').join(', ');
+ return `<div class="jvp"><div class="jvb"><div><h1>${esc(j.job||'')}<small>Job spec ${esc(j.spec||'')} · Shape ${esc(j.shape||'')}${j.lid?' · Lid type '+esc(j.lid):''}${j.draft?' · NOT COMPLETE':''}</small></h1></div><div class="sp">${any?'<span class="jvbd">Thickness changed - print copy only</span><button class="l" id="jvrs">↺ Reset to default</button>':''}<button id="jvpr">🖨 Print</button><button id="jvpd">⬇ Download PDF</button><button class="l" id="jved">✎ Edit</button><button class="l" id="jvcl">✕ Close</button></div></div>
  <div class="jvg"><div class="jvl"><div class="ph">${jmPicHtml(j)}</div><div class="ch">${jmWtStrip(j)}</div></div>
  <div class="jvr"><div><h3>BLANK SIZES (mm)</h3><table><tr><th></th><th>WIDTH</th><th>HEIGHT</th><th>THICKNESS</th><th>BASE THK</th><th>BASE WT (g)</th><th>WEIGHT (g)</th></tr>
- ${row('BODY BLANK',j.bw,j.bh,j.bt,null,null,b,j.nb)}${row('LID BLANK',j.lw,j.lh,j.lt,j.lbt,j.lbw,l,j.nl)}${row('BOTTOM BLANK',j.tw,j.th,j.tt,j.tbt,j.tbw,p,j.nt)}</table></div>
+ ${row('BODY BLANK',j.bw,j.bh,'bt',null,null,b,j.nb,b0)}${row('LID BLANK',j.lw,j.lh,'lt',j.lbt,j.lbw,l,j.nl,l0)}${row('BOTTOM BLANK',j.tw,j.th,'tt',j.tbt,j.tbw,p,j.nt,p0)}</table></div>
  <div class="jv2"><div><h3>TOTAL WEIGHT</h3><table class="big"><tr><td class="k">WITH LID</td><td class="w${wl==null?' y':''}">${wl==null?'':f(wl)+' g<span class="tol"> ± 3 g</span>'}</td></tr><tr><td class="k">WITHOUT LID</td><td class="w${wo==null?' y':''}">${wo==null?'':f(wo)+' g<span class="tol"> ± 3 g</span>'}</td></tr></table></div>
  <div><h3>HEIGHT</h3><table class="big"><tr><td class="k">WITH LID</td><td class="w${hw==null?' y':''}">${hw==null?'':hw+' mm<span class="tol"> ± 0.01 mm</span>'}</td></tr><tr><td class="k">WITHOUT LID</td><td class="w${ho==null?' y':''}">${ho==null?'':ho+' mm<span class="tol"> ± 0.01 mm</span>'}</td></tr></table></div></div>
  <div><h3>QUALITY ANALYTICAL DATA</h3><table class="big"><tr><th>BODY</th><th>LID</th><th>BOTTOM</th><th>WITH LID</th><th>WITHOUT LID</th></tr><tr>${[j.nb?'—':f(b),j.nl?'—':f(l),j.nt?'—':f(p),f(wl),f(wo)].map(v=>`<td>${v}${v&&v!=='—'?'<span class="tol"> ± 3 g</span>':''}</td>`).join('')}</tr></table></div></div></div>
- <div class="jvf">CLASSIC PACK · JOB MASTER · printed ${new Date().toLocaleDateString('en-IN')} · Yellow = not filled</div></div>`}
-function jmView(j){const m=modal('');m.className='jv';m.innerHTML=jmViewHtml(j);
- m.addEventListener('mousedown',e=>{if(e.target===m)m.remove()});
- const pr=()=>window.print();$('#jvpr').onclick=pr;$('#jvpd').onclick=pr;$('#jvcl').onclick=()=>m.remove();$('#jved').onclick=()=>{m.remove();jmForm(j)}}
+ <div class="jvf">CLASSIC PACK · JOB MASTER · printed ${new Date().toLocaleDateString('en-IN')} · Yellow = not filled${any?' · <b class="jvpc">PRINT COPY: '+note+' - not saved to Job Master</b>':''}</div></div>`}
+function jmView(j){const m=modal('');m.className='jv';let ov={};
+ const draw=()=>{m.innerHTML=jmViewHtml(j,ov);
+  m.querySelectorAll('select.thk').forEach(s=>s.onchange=()=>{ov[s.dataset.k]=+s.value;draw()});
+  $('#jvpr').onclick=$('#jvpd').onclick=()=>window.print();$('#jvcl').onclick=close;$('#jved').onclick=()=>{close();jmForm(j)};const r=$('#jvrs');if(r)r.onclick=()=>{ov={};draw()}};
+ const after=()=>{if(Object.keys(ov).length){ov={};draw()}},close=()=>{window.removeEventListener('afterprint',after);m.remove()};
+ window.addEventListener('afterprint',after);
+ m.addEventListener('mousedown',e=>{if(e.target===m)close()});draw()}
 
 
 /* ---------- Download: job-wise reference PDF (print to PDF) and Excel list ---------- */
@@ -133,20 +143,18 @@ function jmForm(e){const isNew=!e;$('#ttl').innerHTML=I('open')+' '+(isNew?'New 
  const thk=(id,cur)=>`<select id="${id}"><option value="">—</option>${JM_THK.map(t=>`<option ${cur!=null&&Math.abs(cur-t)<.001?'selected':''}>${t.toFixed(2)}</option>`).join('')}</select>`;
  const shapes=['ROUND','SQUARE','RECTANGLE','OVAL','HEART','HEXAGON'];
  $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="bk">${bt('x','Back to Job Master')}</button></div>
- <div class="card"><h2>1. Job</h2><div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start"><div class="fg" style="flex:1;min-width:320px"><label>Shape<select id="sh"><option value="">— pick —</option>${shapes.map(s=>`<option ${e?.shape===s?'selected':''}>${s}</option>`).join('')}</select></label>
+ <div class="card"><h2>1. Job</h2><div class="jf1"><div id="pcd" data-k="${esc(e?gKey(e):'')}">${jmCard(e||{})}</div><div><div class="jff"><label>Shape<select id="sh"><option value="">— pick —</option>${shapes.map(s=>`<option ${e?.shape===s?'selected':''}>${s}</option>`).join('')}</select></label>
   <label>Job Name<input id="jb" list="jbl" value="${v('job')}" placeholder="pick or type a new job name"><datalist id="jbl">${[...new Set(JM.map(j=>j.job))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></label>
   <label>Job Spec (L x B x H or DIA x H)<input id="sp" value="${v('spec')}" placeholder="115x95x27"></label><label>Height (auto from spec)<input id="ht" readonly></label>
   <label>Lid type<select id="ld"><option value="">— pick —</option>${JM_LID.map(s=>`<option ${e?.lid===s?'selected':''}>${s}</option>`).join('')}</select></label>
-  <label>Job picture<input id="pic" type="file" accept="image/*"></label></div><div id="pcd" style="width:380px;max-width:100%" data-k="${esc(e?gKey(e):'')}">${jmCard(e||{})}</div></div><div class="mut" id="picn" style="margin-top:6px">${e?.img?'Picture on file: '+esc(e.img):'No picture yet'}</div></div>
- <div class="card"><h2>2. Body blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nb" ${e?.nb?'checked':''} style="width:auto"> No body (the bottom is shaped to make this job)</label><div class="fg"><label>Width (mm)<input id="bw" type="number" step="0.01" value="${v('bw')}"></label><label>Height (mm)<input id="bh" type="number" step="0.01" value="${v('bh')}"></label><label>Thickness (mm)${thk('bt',e?.bt)}</label><label>Body weight g (auto)<input id="wb" readonly></label></div>
-  <div class="mut" style="margin-top:6px">Body weight = Width × Height × Thickness × 0.785 ÷ 100</div></div>
- <div class="card"><h2>3. Lid blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nl" ${e?.nl?'checked':''} style="width:auto"> No lid (body-only job)</label><div class="fg"><label>Width (mm)<input id="lw" type="number" step="0.01" value="${v('lw')}"></label><label>Height (mm)<input id="lh" type="number" step="0.01" value="${v('lh')}"></label><label>Thickness (mm)${thk('lt',e?.lt)}</label><label>Lid weight g (auto)<input id="wl" readonly></label>
-  <label>Base thickness (mm)${thk('lbt',e?.lbt)}</label><label>Base weight g (measured)<input id="lbw" type="number" step="0.01" value="${v('lbw')}"></label></div>
-  <div class="mut" style="margin-top:6px">Lid weight = Base weight ÷ Base thickness × Thickness. Weigh one lid blank and enter it as the base.</div></div>
- <div class="card"><h2>4. Bottom blank</h2><label style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="nt" ${e?.nt?'checked':''} style="width:auto"> No bottom (lid-only job, e.g. shoulder)</label><div class="fg"><label>Width (mm)<input id="tw" type="number" step="0.01" value="${v('tw')}"></label><label>Height (mm)<input id="th" type="number" step="0.01" value="${v('th')}"></label><label>Thickness (mm)${thk('tt',e?.tt)}</label><label>Bottom weight g (auto)<input id="wt" readonly></label>
-  <label>Base thickness (mm)${thk('tbt',e?.tbt)}</label><label>Base weight g (measured)<input id="tbw" type="number" step="0.01" value="${v('tbw')}"></label></div></div>
- <div class="card"><h2>5. Totals (auto)</h2><div class="fg"><label>With lid g<input id="r1" readonly></label><label>Without lid g<input id="r2" readonly></label><label>Height with lid<input id="r3" readonly></label><label>Height without lid (− 3)<input id="r4" readonly></label></div>
-  <div id="warn"></div><div class="row noprint" style="margin-top:14px"><button class="b g" id="sv2">${bt('save',isNew?'Save job':'Save changes')}</button><button class="b l" id="cx">${bt('x','Cancel')}</button></div></div>`;
+  <label>Job picture<input id="pic" type="file" accept="image/*"></label></div>
+  <div class="jft"><label>With lid g<input id="r1" readonly></label><label>Without lid g<input id="r2" readonly></label><label>Height with lid<input id="r3" readonly></label><label>Height without lid (− 3)<input id="r4" readonly></label></div>
+  <div class="mut" id="picn" style="margin-top:8px">${e?.img?'Picture on file: '+esc(e.img):'No picture yet'} · Totals update live as you type.</div></div></div></div>
+ <div class="jf3">
+  <div class="card"><h2>2. Body blank</h2><label class="jfc"><input type="checkbox" id="nb" ${e?.nb?'checked':''}> No body (the bottom is shaped to make this job)</label><div class="jfv"><label>Width (mm)<input id="bw" type="number" step="0.01" value="${v('bw')}"></label><label>Height (mm)<input id="bh" type="number" step="0.01" value="${v('bh')}"></label><label>Thickness (mm)${thk('bt',e?.bt)}</label><div class="jfn">Body weight = Width × Height × Thickness × 0.785 ÷ 100</div><label>Body weight g (auto)<input id="wb" readonly></label></div></div>
+  <div class="card"><h2>3. Lid blank</h2><label class="jfc"><input type="checkbox" id="nl" ${e?.nl?'checked':''}> No lid (body-only job)</label><div class="jfv"><label>Width (mm)<input id="lw" type="number" step="0.01" value="${v('lw')}"></label><label>Height (mm)<input id="lh" type="number" step="0.01" value="${v('lh')}"></label><label>Thickness (mm)${thk('lt',e?.lt)}</label><label>Base thickness (mm)${thk('lbt',e?.lbt)}</label><label>Base weight g (measured)<input id="lbw" type="number" step="0.01" value="${v('lbw')}"></label><label>Lid weight g (auto)<input id="wl" readonly></label></div><div class="mut" style="margin-top:6px">Lid weight = Base weight ÷ Base thickness × Thickness. Weigh one lid blank and enter it as the base.</div></div>
+  <div class="card"><h2>4. Bottom blank</h2><label class="jfc"><input type="checkbox" id="nt" ${e?.nt?'checked':''}> No bottom (lid-only job, e.g. shoulder)</label><div class="jfv"><label>Width (mm)<input id="tw" type="number" step="0.01" value="${v('tw')}"></label><label>Height (mm)<input id="th" type="number" step="0.01" value="${v('th')}"></label><label>Thickness (mm)${thk('tt',e?.tt)}</label><label>Base thickness (mm)${thk('tbt',e?.tbt)}</label><label>Base weight g (measured)<input id="tbw" type="number" step="0.01" value="${v('tbw')}"></label><label>Bottom weight g (auto)<input id="wt" readonly></label></div></div></div>
+ <div id="warn"></div><div class="row noprint" style="margin-top:14px"><button class="b g" id="sv2">${bt('save',isNew?'Save job':'Save changes')}</button><button class="b l" id="cx">${bt('x','Cancel')}</button></div>`;
  const n=i=>+$(i).value||0,val=i=>$(i).value;
  const calc=()=>{const sp=val('#sp').toLowerCase().replace(/\s/g,'').split('x').pop(),h=+sp||'';$('#ht').value=h;
   const J={bw:n('#bw'),bh:n('#bh'),bt:n('#bt'),lbw:n('#lbw'),lbt:n('#lbt'),lt:n('#lt'),tbw:n('#tbw'),tbt:n('#tbt'),tt:n('#tt'),nb:$('#nb').checked,nl:$('#nl').checked,nt:$('#nt').checked};const b=jmBody(J),l=J.nl?0:jmScale(J.lbw,J.lbt,J.lt),t=J.nt?0:jmScale(J.tbw,J.tbt,J.tt);
