@@ -2041,12 +2041,17 @@ const dayBefore=d=>new Date(Date.parse(d)-864e5).toISOString().slice(0,10);
 /* Slit blanks ledger (pieces): Opening = INSTOCK pieces already slit on 1 Jul 2026 (Slitting tab) + slit before the period - used before; Slit = layout x sheets of the period; Used = production of the period (a BODY / LID / BOTTOM entry uses its own blank, a CAN entry uses one body blank; lids and bottoms are already used by their own entries; actual + scrap); Closing = Opening + Slit - Used */
 const BLKC=['BODY','LID','BOTTOM'],BLKF={BODY:['body','bsl'],LID:['lid','lsl'],BOTTOM:['bottom','tsl']};
 function blankFlow(st,end){const M=new Map(),G=(j,sp,c)=>{const k=jsk(j,sp)+'|'+c;let o=M.get(k);if(!o){o={job:j,spec:sp,comp:c,o:0,s:0,u:0,c:0};M.set(k,o)}return o},pre=dayBefore(st);
+ /* components a job really has = the components named on its skids (plus any real LID/BOTTOM production). A BODY-only job (e.g. LID FRAME) never gets Lid or Bottom blanks. */
+ const AC=new Map(),ac=(j,sp)=>{const k=jsk(j,sp);let z=AC.get(k);if(!z){z=new Set();AC.set(k,z)}return z};
+ SLITS.forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(!k)return;const J=slJ(r,k),z=ac(J.job,J.spec);String(k.comp||'').toUpperCase().split(/[,\s]+/).forEach(c=>{if(c)z.add(c)});if(!String(k.comp||'').trim())BLKC.forEach(c=>z.add(c))});
+ PROD.forEach(r=>{const cc=String(r.comp||'').toUpperCase();if(BLKC.includes(cc)&&((+r.actual||0)+(+r.scrap||0))>0)ac(r.job,r.spec).add(cc)});
+ const okc=(j,sp,c)=>{const z=AC.get(jsk(j,sp));return !z||!z.size||z.has(c)};
  SLITS.forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(!k)return;const J=slJ(r,k),ins=/^INSTOCK/i.test(r.skid||'');
-  BLKC.forEach(c=>{const f=BLKF[c],n=ins?(+r[f[1]]||0):(+r[f[0]]||0)*(+r.count||0);if(!n)return;const o=G(J.job,J.spec,c);if(ins||r.date<=pre)o.o+=n;else if(r.date<=end)o.s+=n})});
+  BLKC.forEach(c=>{if(!okc(J.job,J.spec,c))return;const f=BLKF[c],n=ins?(+r[f[1]]||0):(+r[f[0]]||0)*(+r.count||0);if(!n)return;const o=G(J.job,J.spec,c);if(ins||r.date<=pre)o.o+=n;else if(r.date<=end)o.s+=n})});
  PROD.forEach(r=>{const q=(+r.actual||0)+(+r.scrap||0);if(!q)return;const cc=String(r.comp||'').toUpperCase(),cs=cc==='CAN'?['BODY']:BLKC.includes(cc)?[cc]:[];cs.forEach(c=>{const o=G(r.job,r.spec,c);if(r.date<=pre){if(r.date>STOCK_BASE)o.o-=q}else if(r.date<=end)o.u+=q})});
  /* Bottom is not run as a separate production at Classic Pack: for a job spec with no BOTTOM production entry, the bottoms used = cans dispatched (1 bottom per can); the slit bottom pieces come from the Slitting tab */
  const hasBP=new Set(PROD.filter(r=>String(r.comp||'').toUpperCase()==='BOTTOM'&&((+r.actual||0)+(+r.scrap||0))>0).map(r=>jsk(r.job,r.spec)));
- M.forEach(o=>{if(o.comp!=='BOTTOM'||hasBP.has(jsk(o.job,o.spec)))return;if(pre>STOCK_BASE)o.o-=dispQ(o.job,o.spec,STOCK_BASE,pre);o.u+=dispQ(o.job,o.spec,pre>STOCK_BASE?pre:STOCK_BASE,end)});
+ M.forEach(o=>{if(o.comp!=='BOTTOM'||hasBP.has(jsk(o.job,o.spec))||!okc(o.job,o.spec,'BOTTOM'))return;if(pre>STOCK_BASE)o.o-=dispQ(o.job,o.spec,STOCK_BASE,pre);o.u+=dispQ(o.job,o.spec,pre>STOCK_BASE?pre:STOCK_BASE,end)});
  M.forEach(o=>o.c=o.o+o.s-o.u);return M}
 // CAN balance AFTER the given date
 const canClose=(j,sp,d)=>baseQ(j,sp,'CAN')+sumA(canProd(j,sp,STOCK_BASE,d),r=>r.actual)-dispQ(j,sp,STOCK_BASE,d);
