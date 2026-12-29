@@ -1643,13 +1643,13 @@ const tg=(c,t)=>`<span class="tag ${c}">${t}</span>`;
 async function dlxlsx(n,rows,sheet){if(EXK[VIEW]&&!canEx(EXK[VIEW]))return toast('Download is for '+EXWHO[EXK[VIEW]]+'.',true);if(typeof ExcelJS==='undefined')return dlcsv(n,rows);
  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(String(sheet||'Report').slice(0,31),{views:[{state:'frozen',ySplit:1}]}),nc=Math.max(...rows.map(r=>r.length)),bd={style:'thin',color:{argb:'FF13294F'}},BR={top:bd,left:bd,bottom:bd,right:bd},wd=Array(nc).fill(8);
  rows.forEach((r,i)=>{const x=ws.addRow(Array.from({length:nc},(_,k)=>{const v=r[k];return v===''||v==null?null:v}));
-  for(let k=1;k<=nc;k++){const c=x.getCell(k),v=c.value;c.border=BR;
-   if(i===0){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF13294F'}};c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFD777'}};c.alignment={horizontal:'center',vertical:'middle',wrap:true}}
+  if(!r.length)return;for(let k=1;k<=nc;k++){const c=x.getCell(k),v=c.value;c.border=BR;
+   if(i===0||r.h){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF13294F'}};c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFD777'}};c.alignment={horizontal:'center',vertical:'middle',wrap:true}}
    else{c.font={name:'Arial',size:10};if(typeof v==='number'){c.numFmt='[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0';c.alignment={horizontal:'right',vertical:'middle'}}else c.alignment={horizontal:/%$/.test(String(v||''))?'center':'left',vertical:'middle'}}
    wd[k-1]=Math.min(46,Math.max(wd[k-1],String(v==null?'':v).length+3))}});
  ws.columns.forEach((c,k)=>c.width=wd[k]);ws.getRow(1).height=30;
  const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=n+'.xlsx';a.click()}
-const REPX={'Production report':(n,rows)=>dlxlsx(n,rows,'Production report')};
+const REPX={'Production report':(n,rows)=>dlxlsx(n,rows,'Production report'),'Daily production report':(n,rows)=>dlxlsx(n,rows,'Daily report')};
 function rep(title,note,filters,paint,csv){
  $('#main').innerHTML=`<div id="kp"></div><div class="card"><h2>${title}</h2><div class="mut" style="margin-bottom:8px">${note}</div><div class="row noprint">${filters}<button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></div><div id="el" style="margin-top:10px"></div></div>`;
  let last=[];const run=()=>{const o=paint();$('#kp').innerHTML=o.kp?kp(o.kp):'';$('#el').innerHTML=o.html;last=o.csv||[]};
@@ -2108,23 +2108,29 @@ const asOn=d=>{const x=new Date(d+'T00:00:00Z'),n=x.getUTCDate(),o=n%10===1&&n!=
 let DPM='CAN';
 const jobsOf=()=>{const m=new Map();PROD.forEach(r=>{const k=jsk(r.job,r.spec);if(!m.has(k))m.set(k,r)});OPEN_ST.forEach(x=>{const k=jsk(x.job,x.spec);if(!m.has(k))m.set(k,{job:x.job,spec:x.spec,shape:x.shape,colour:'',variant:'',vendor:'',nopp:true})});return [...m.values()]};
 VIEWS.daily=()=>{
- const dates=[...new Set(PROD.map(r=>r.date))].sort().reverse();
- rep('Daily production report',DPM==='CAN'?'Job-wise Opening / Production / FG / SFG / Scrap / Dispatch / Closing for one day. Dispatch comes from Outward. Stock rolls forward from 30 Jun 2026.':'Lid, Bottom and Tagger stock for one day. Bottom is used up by the CAN production plus scrap of the same day; Lid and Tagger by the CAN dispatch of the same day. Body is not tracked here.',
+ const dates=[...new Set(PROD.filter(r=>DPM!=='CAN'||r.comp==='CAN').map(r=>r.date))].filter(d=>d<=TODAY).sort().reverse();
+ rep('Daily production report',DPM==='CAN'?'Job-wise Opening / Production / Dispatch / FG / SFG / Closing for one day, then Stock as of that day grouped by shape, and Non-moving stock. Opens on the latest CAN production day. Dispatch comes from Outward.':'Lid, Bottom and Tagger stock for one day. Bottom is used up by the CAN production plus scrap of the same day; Lid and Tagger by the CAN dispatch of the same day. Body is not tracked here.',
  `<div class="seg"><button class="${DPM==='CAN'?'on':''}" id="mc">CAN</button><button class="${DPM==='CAN'?'':'on'}" id="mo">Components</button></div>`+
  fl('d','Date',dates.map(d=>`<option>${d}</option>`).join(''))+monSel(PROD)+fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))+(DPM==='CAN'?'':fl('c','Component','<option value="">All (Lid / Bottom / Tagger)</option><option>LID</option><option>BOTTOM</option><option>TAGGER</option>')),
  ()=>{const dt=$('#d').value,jf=$('#j').value,sf=$('#s').value,mf=$('#m').value;if(mf&&dt.slice(0,7)!==mf){const f=dates.find(x=>x.slice(0,7)===mf);if(f&&f!==dt){$('#d').value=f}}
   const D=$('#d').value,pv=dayBefore(D),hd=`<div style="font-weight:700;color:#ffd777;margin-bottom:6px">${asOn(D)}</div>`;
   if(DPM==='CAN'){
-   const ks=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)&&(canProd(r.job,r.spec,pv,D).length||dispQ(r.job,r.spec,pv,D)));
-   const rows=[],cs=ks.map(b=>{const rs=canProd(b.job,b.spec,pv,D),op=canClose(b.job,b.spec,pv),pr=sumA(rs,r=>r.actual),fg=sumA(rs,r=>r.fg),sf=sumA(rs,r=>r.sfg),sc=sumA(rs,r=>r.scrap),dp=dispQ(b.job,b.spec,pv,D),cl=op+pr-dp;
-     rows.push([rid(b),esc(b.job),esc(b.spec),op.toLocaleString(),pr.toLocaleString(),fg.toLocaleString(),sf.toLocaleString(),sc.toLocaleString(),dp.toLocaleString(),`<b>${cl.toLocaleString()}</b>`,cl<0?tg('bad','Negative stock'):op+pr<dp?tg('bad','Error'):tg('ok','OK')]);return {op,pr,dp,cl,b}});
-   const h=['Job ID','Job Name','Job Spec','Opening stock','Production','FG','SFG','Scrap','Dispatch','Closing stock','Check'];
-   // non-moving: stock still there and no CAN production for the non-moving age
-   const nm=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).map(r=>{const cl=canClose(r.job,r.spec,D);const last=PROD.filter(x=>x.comp==='CAN'&&jsk(x.job,x.spec)===jsk(r.job,r.spec)&&+x.actual>0&&x.date<=D).map(x=>x.date).sort().pop();
-     const days=last?Math.round((Date.parse(D)-Date.parse(last))/864e5):null;return {r,cl,last,days}}).filter(x=>x.cl>0&&(x.days==null||x.days>rv('non_moving_months')*30));
-   const h2=['Job ID','Job Name','Job Spec','Stock','Last CAN production','Reason'],r2=nm.map(x=>[rid(x.r),esc(x.r.job),esc(x.r.spec),x.cl.toLocaleString(),x.last||'-',x.last?'No CAN production for '+x.days+' days':'No CAN production since opening stock']);
-   return {kp:[[ks.length,'Jobs with activity'],[cs.reduce((a,c)=>a+c.pr,0).toLocaleString(),'Production'],[cs.reduce((a,c)=>a+c.dp,0).toLocaleString(),'Dispatch'],[nm.length,'Non-moving jobs']],
-    html:hd+tbl(h,rows,'No CAN production or dispatch on this date')+'<div class="mut" style="margin:6px 0 12px">Closing = Opening + Production (FG + SFG) − Dispatch. Scrap is shown for information and is never part of stock.</div>'+(nm.length?`<div class="sect">Non-moving stock</div>`+tbl(h2,r2):''),csv:[h].concat(rows.map(r=>r.map(x=>String(x).replace(/<[^>]*>/g,''))))}}
+   const N=x=>(+x||0).toLocaleString('en-IN'),ks=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)&&(canProd(r.job,r.spec,pv,D).length||dispQ(r.job,r.spec,pv,D)));
+   const cs=ks.map(b=>{const rs=canProd(b.job,b.spec,pv,D),op=canClose(b.job,b.spec,pv),pr=sumA(rs,r=>r.actual),fg=sumA(rs,r=>r.fg),sf2=sumA(rs,r=>r.sfg),dp=dispQ(b.job,b.spec,pv,D);return {b,op,pr,dp,fg,sf:sf2,cl:op+pr-dp}});
+   const h=['Date','Job Name','Job Spec','Opening stock','Production','Dispatch','FG','SFG','Closing stock','Check'],raw=cs.map(c=>[D,c.b.job,c.b.spec,c.op,c.pr,c.dp,c.fg,c.sf,c.cl,c.cl<0?'Negative stock':c.op+c.pr<c.dp?'Error':'OK']);
+   const rows=cs.map((c,i)=>{const r=raw[i];return [r[0],esc(r[1]),esc(r[2]),N(r[3]),N(r[4]),N(r[5]),N(r[6]),N(r[7]),`<b>${N(r[8])}</b>`,r[9]==='OK'?tg('ok','OK'):tg('bad',r[9])]});
+   // STOCK AS OF: Live = CAN production within the last 61 days (Elite rule); everything else with stock is Non-moving
+   const GO=['BUSH','WALLET','ABU JABAL','RECTANGLE','OVAL','SQUARE','ROUND'],OV={'BUSH 65MM':'BUSH','WALLET 27MM AUTO':'WALLET','WALLET 27MM MANUAL':'WALLET','AJ 162MM':'ABU JABAL'},grp=r=>OV[r.job]||String(r.shape||'').toUpperCase().trim()||'OTHER',gi=g=>{const i=GO.indexOf(g);return i<0?99:i};
+   const all=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).map(r=>{const cl=canClose(r.job,r.spec,D),rs=canProd(r.job,r.spec,pv,D);const last=PROD.filter(x=>x.comp==='CAN'&&jsk(x.job,x.spec)===jsk(r.job,r.spec)&&+x.actual>0&&x.date<=D).map(x=>x.date).sort().pop();const days=last?Math.round((Date.parse(D)-Date.parse(last))/864e5):null;
+     return {r,cl,last,days,fg:sumA(rs,x=>x.fg),sfg:sumA(rs,x=>x.sfg),g:grp(r),live:last!=null&&days<=61}});
+   const live=all.filter(x=>x.live).sort((a,b)=>gi(a.g)-gi(b.g)||a.g.localeCompare(b.g)||a.r.job.localeCompare(b.r.job)||a.r.spec.localeCompare(b.r.spec)),nm=all.filter(x=>!x.live&&x.cl!==0).sort((a,b)=>a.r.job.localeCompare(b.r.job)||a.r.spec.localeCompare(b.r.spec));
+   const h3=['Job Name','Job Spec','Stock','FG','SFG'],h2=['Job Name','Job Spec','Stock','Last CAN production','Reason'];let cg=null,st='';
+   live.forEach(x=>{if(x.g!==cg){cg=x.g;st+=`<tr><td colspan="5" style="background:#13294f;color:#ffd777;font-weight:700;letter-spacing:.5px">${esc(cg)}</td></tr>`}st+=`<tr><td>${esc(x.r.job)}</td><td>${esc(x.r.spec)}</td><td style="text-align:right"><b>${N(x.cl)}</b></td><td style="text-align:right">${N(x.fg)}</td><td style="text-align:right">${N(x.sfg)}</td></tr>`});
+   const stT=`<div class="sect">STOCK AS OF ${asOn(D).replace('DAILY PRODUCTION REPORT AS ON ','')}</div><div class="scroll"><table><tr>${h3.map(x=>`<th>${x}</th>`).join('')}</tr>${st||'<tr><td colspan="5">No job is live on this date.</td></tr>'}</table></div><div class="mut" style="margin:6px 0 12px">Live = CAN production within the last 61 days of this date. FG / SFG are that day's own production. Stock = Opening + CAN production (FG + SFG) − Dispatch, rolled forward from 30 Jun 2026.</div>`;
+   const r2=nm.map(x=>[esc(x.r.job),esc(x.r.spec),N(x.cl),x.last||'-',x.last?'No CAN production for '+x.days+' days':'No CAN production since opening stock']);
+   const x1=[Object.assign(h.slice(),{h:1})].concat(raw),x2=[[],Object.assign(['STOCK AS OF '+D],{h:1}),Object.assign(h3.slice(),{h:1})].concat(live.map(x=>[x.r.job,x.r.spec,x.cl,x.fg,x.sfg])),x3=[[],Object.assign(['NON-MOVING STOCK'],{h:1}),Object.assign(h2.slice(),{h:1})].concat(nm.map(x=>[x.r.job,x.r.spec,x.cl,x.last||'-',x.last?'No CAN production for '+x.days+' days':'No CAN production since opening stock']));
+   return {kp:[[ks.length,'Jobs with activity'],[N(cs.reduce((a,c)=>a+c.pr,0)),'Production'],[N(cs.reduce((a,c)=>a+c.dp,0)),'Dispatch'],[live.length,'Live jobs'],[nm.length,'Non-moving jobs']],
+    html:hd+tbl(h,rows,'No CAN production or dispatch on this date')+'<div class="mut" style="margin:6px 0 14px">Closing = Opening + Production (FG + SFG) − Dispatch. Scrap is never part of stock.</div>'+stT+`<div class="sect">Non-moving stock</div>`+tbl(h2,r2,'No non-moving stock'),csv:x1.concat(x2,x3)}}
   const cf=$('#c').value,cl=cf?[cf]:['LID','BOTTOM','TAGGER'],rows=[];let neg=0;
   jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).forEach(b=>cl.forEach(c=>{if(!baseQ(b.job,b.spec,c)&&!PROD.some(r=>r.comp===c&&jsk(r.job,r.spec)===jsk(b.job,b.spec)))return;const made=compMade(c,b.job,b.spec,pv,D),use=compUse(c,b.job,b.spec,pv,D);if(!made&&!use)return;
    const op=compClose(c,b.job,b.spec,pv),cc=op+made-use;if(cc<0)neg++;rows.push([esc(b.job),esc(b.spec),c,op.toLocaleString(),made.toLocaleString(),use.toLocaleString(),`<b>${cc.toLocaleString()}</b>`,cc<0?tg('bad','Closing below zero - a Production figure on or before this date is wrong'):tg('ok','OK')])}));
