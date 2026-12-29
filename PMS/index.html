@@ -1639,13 +1639,24 @@ const fl=(id,l,opts)=>`<label>${l}<select id="${id}">${opts}</select></label>`;
 const tbl=(h,rows,empty)=>`<div class="scroll"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c??''}</td>`).join('')}</tr>`).join(''):`<tr><td colspan=${h.length}>${empty||'No records'}</td></tr>`}</table></div>`;
 const kp=a=>`<div class="kpi">${a.map(([n,l])=>`<div><b>${n}</b>${l}</div>`).join('')}</div>`;
 const tg=(c,t)=>`<span class="tag ${c}">${t}</span>`;
+/* styled Excel download: navy 13294F header with gold text, thin border on every cell, numbers right-aligned with thousands separators */
+async function dlxlsx(n,rows,sheet){if(EXK[VIEW]&&!canEx(EXK[VIEW]))return toast('Download is for '+EXWHO[EXK[VIEW]]+'.',true);if(typeof ExcelJS==='undefined')return dlcsv(n,rows);
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(String(sheet||'Report').slice(0,31),{views:[{state:'frozen',ySplit:1}]}),nc=Math.max(...rows.map(r=>r.length)),bd={style:'thin',color:{argb:'FF13294F'}},BR={top:bd,left:bd,bottom:bd,right:bd},wd=Array(nc).fill(8);
+ rows.forEach((r,i)=>{const x=ws.addRow(Array.from({length:nc},(_,k)=>{const v=r[k];return v===''||v==null?null:v}));
+  for(let k=1;k<=nc;k++){const c=x.getCell(k),v=c.value;c.border=BR;
+   if(i===0){c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF13294F'}};c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFD777'}};c.alignment={horizontal:'center',vertical:'middle',wrap:true}}
+   else{c.font={name:'Arial',size:10};if(typeof v==='number'){c.numFmt='[>=10000000]##\\,##\\,##\\,##0;[>=100000]##\\,##\\,##0;##,##0';c.alignment={horizontal:'right',vertical:'middle'}}else c.alignment={horizontal:/%$/.test(String(v||''))?'center':'left',vertical:'middle'}}
+   wd[k-1]=Math.min(46,Math.max(wd[k-1],String(v==null?'':v).length+3))}});
+ ws.columns.forEach((c,k)=>c.width=wd[k]);ws.getRow(1).height=30;
+ const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=n+'.xlsx';a.click()}
+const REPX={'Production report':(n,rows)=>dlxlsx(n,rows,'Production report')};
 function rep(title,note,filters,paint,csv){
  $('#main').innerHTML=`<div id="kp"></div><div class="card"><h2>${title}</h2><div class="mut" style="margin-bottom:8px">${note}</div><div class="row noprint">${filters}<button class="b l" id="ex">${bt('dl','Export')}</button><button class="b l" id="pr">${bt('print','Print')}</button></div><div id="el" style="margin-top:10px"></div></div>`;
  let last=[];const run=()=>{const o=paint();$('#kp').innerHTML=o.kp?kp(o.kp):'';$('#el').innerHTML=o.html;last=o.csv||[]};
  document.querySelectorAll('#main select,#main input').forEach(i=>i.onchange=i.oninput=run);
  if($('#j')&&$('#s')){$('#j').onchange=()=>{$('#s').innerHTML=selOpts(jmSpecs($('#j').value),'All specs');run()}}
  run();
- $('#ex').onclick=()=>dlcsv(title.replace(/\W+/g,'_'),last);$('#pr').onclick=()=>window.print()}
+ $('#ex').onclick=()=>(REPX[title]||dlcsv)(title.replace(/\W+/g,'_'),last);$('#pr').onclick=()=>window.print()}
 const mths=a=>uniq(a,x=>x.date.slice(0,7));
 const mname=m=>m?new Date(m+'-01').toLocaleString('en',{month:'short',year:'numeric'}).toUpperCase():'';
 const monSel=(a)=>fl('m','Month',`<option value="">All months</option>`+mths(a).map(x=>`<option value="${x}">${mname(x)}</option>`).join(''));
