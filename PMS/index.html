@@ -1835,14 +1835,38 @@ VIEWS.rslit=()=>{
 
 /* 3 Production report */
 let RPM='CAN';
-VIEWS.rprod=()=>{rep('Production report',RPM==='CAN'?'CAN production entries with man power efficiency, FG, SFG and scrap. The summary groups by job.':'Component production entries (Body, Lid, Bottom, Tagger) with man power efficiency and scrap. The summary groups by job.',
- `<div class="seg"><button class="${RPM==='CAN'?'on':''}" id="mc">CAN</button><button class="${RPM==='CAN'?'':'on'}" id="mo">Components</button></div>`+monSel(PROD)+(RPM==='CAN'?'':fl('c','Component',selOpts(['BODY','LID','BOTTOM','TAGGER'],'All components')))+fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs')),
- ()=>{const d=PROD.filter(r=>(!$('#m').value||r.date.slice(0,7)===$('#m').value)&&(RPM==='CAN'?r.comp==='CAN':r.comp!=='CAN'&&(!$('#c').value||r.comp===$('#c').value))&&(!$('#j').value||r.job===$('#j').value)&&(!$('#s').value||r.spec===$('#s').value));
-  const rows=d.map(r=>{const e=expMP(r),ef=r.mp&&e?e/r.mp:0;return [r.date,esc(r.colour||''),esc(r.vendor),esc(r.variant||''),esc(r.shape||''),esc(r.job),esc(r.spec),r.comp,(+r.actual).toLocaleString(),r.mp,r.hrs,e||'',e?tg(ef>=1?'ok':ef>=.8?'warn':'bad',(ef*100).toFixed(0)+'%'):'',r.fg||'',r.sfg||'',r.scrap||'']});
-  const h=['Date','Colour','Vendor','Variant','Shape','Job Name','Job Spec','Component','Actual','Man power','Hours','Expected MP','Efficiency','FG','SFG','Scrap'];
-  const by={};d.forEach(r=>{const b=by[r.job]=by[r.job]||{a:0,s:0,mp:0,e:0};b.a+=+r.actual;b.s+=+r.scrap||0;b.mp+=+r.mp||0;b.e+=expMP(r)});
-  const sum=tbl(['Job Name','Actual','Scrap','Man power','Expected MP','Efficiency'],Object.keys(by).map(j=>[esc(j),by[j].a.toLocaleString(),by[j].s,by[j].mp,by[j].e||'',by[j].e&&by[j].mp?(by[j].e/by[j].mp*100).toFixed(0)+'%':'']));
-  return {kp:[[d.length,'Entries'],[d.reduce((a,r)=>a+(+r.actual),0).toLocaleString(),'Actual production'],[d.reduce((a,r)=>a+(+r.scrap||0),0),'Scrap Nos']],html:tbl(h,rows)+'<h3 style="margin-top:14px">Summary by job</h3>'+sum,csv:[h].concat(rows.map(r=>r.map(x=>String(x).replace(/<[^>]*>/g,''))))}});
+/* 3 Production report - as PMS Elite's Production tab: Expected (Slitting) vs Actual (Production + Scrap), efficiency, month-to-month carry; the Opening of the first month is the slit blanks already on the INSTOCK skids on 1 Jul 2026 */
+let RPX=new Set();
+function rpGo(k,e){const v=decodeURIComponent(e);if(k==='j'){const j=$('#j');j.value=v;j.onchange()}else{RPX.has(v)?RPX.delete(v):RPX.add(v);$('#m').dispatchEvent(new Event('change'))}}
+const RPMS=()=>{const a=[],e=TODAY.slice(0,7);let m='2026-07';while(m<=e){a.push(m);const d=new Date(m+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);m=d.toISOString().slice(0,7)}return a};
+function rpCalc(comp,F){const MS=RPMS(),f=BLKF[comp==='CAN'?'BODY':comp],ok=comp==='LID'||comp==='BOTTOM'?mkOkc():null,R=new Map();
+ const G=(j,sp)=>{const k=j+'|'+sp;let g=R.get(k);if(!g){g={job:j,spec:sp,o0:0,m:{}};MS.forEach(x=>g.m[x]={e:0,p:0,s:0});R.set(k,g)}return g};
+ const mt=x=>(!F.v||x.vendor===F.v)&&(!F.a||x.variant===F.a)&&(!F.j||x.job===F.j)&&(!F.s||x.spec===F.s);
+ if(comp!=='TAGGER')SLITS.forEach(t=>{const k=SKIDS.find(x=>x.no===t.skid);if(!k)return;const J=slJ(t,k);if(!mt(J)||(ok&&!ok(J.job,J.spec,comp)))return;
+  const ins=/^INSTOCK/i.test(t.skid||''),n=ins?(+t[f[1]]||0):(+t[f[0]]||0)*(+t.count||0);if(!n)return;const g=G(J.job,J.spec);
+  if(ins||t.date<=STOCK_BASE)g.o0+=n;else{const m=String(t.date).slice(0,7);if(g.m[m])g.m[m].e+=n}});
+ PROD.forEach(r=>{if(String(r.comp||'').toUpperCase()!==comp||r.date<=STOCK_BASE||!mt(r))return;const g=G(r.job,r.spec),z=g.m[String(r.date).slice(0,7)];if(!z)return;z.p+=+r.actual||0;z.s+=+r.scrap||0});
+ R.forEach(g=>{let op=g.o0;MS.forEach(m=>{const z=g.m[m];z.o=op;z.a=z.p+z.s;z.c=op+z.e-z.a;op=z.c})});return R}
+function rpView(g,sel){if(sel){const z=g.m[sel];return {o:z.o,e:z.e,p:z.p,s:z.s,a:z.a,c:z.c}}const MS=RPMS(),v={o:g.o0,e:0,p:0,s:0,a:0,c:g.m[MS[MS.length-1]].c};MS.forEach(m=>{const z=g.m[m];v.e+=z.e;v.p+=z.p;v.s+=z.s;v.a+=z.a});return v}
+function rpSection(comp,F,sel,excl){const R=rpCalc(comp,F),fm=n=>Math.round(n).toLocaleString('en-IN'),nm=comp==='TAGGER',byJ=new Map();
+ R.forEach(g=>{if(excl&&g.job===excl)return;const v=rpView(g,sel);if(!(v.o||v.e||v.a))return;let j=byJ.get(g.job);if(!j){j={job:g.job,o:0,e:0,p:0,s:0,a:0,c:0,sp:[]};byJ.set(g.job,j)}['o','e','p','s','a','c'].forEach(k=>j[k]+=v[k]);j.sp.push({spec:g.spec,...v})});
+ const jobs=[...byJ.values()].sort((a,b)=>b.e-a.e||b.a-a.a||a.job.localeCompare(b.job));
+ const eff=(p,a)=>a>0?p/a*100:null,ce=e=>e===null?'-':tg(e>=97?'ok':'bad',e.toFixed(1)+'%'),sn=(c,e)=>nm?'-':c>0?tg('warn','Surplus '+fm(c)):c<0?tg('bad','Shortfall '+fm(-c)):tg('ok','Balanced'),ex=v=>nm?'N/A':fm(v);
+ const row=(lab,v,ind)=>[lab,fm(v.o),ex(v.e),fm(v.p),fm(v.s),'<b>'+fm(v.a)+'</b>',nm?'-':fm(v.c),ce(eff(v.p,v.a)),sn(v.c)];
+ const rows=[],csv=[];jobs.forEach(j=>{j.sp.sort((a,b)=>a.spec.localeCompare(b.spec));const enc=encodeURIComponent(j.job),multi=j.sp.length>1,open=RPX.has(j.job);
+  rows.push(row(`<span style="cursor:pointer;text-decoration:underline dotted" onclick="rpGo('j','${enc}')">${esc(j.job)}</span>`+(multi?`<br><span style="cursor:pointer;font-size:11.5px;color:#9fc0ff" onclick="rpGo('t','${enc}')">${open?'&#9662;':'&#9656;'} ${j.sp.length} Job Specs</span>`:''),j));
+  csv.push([comp,j.job,'',j.o,nm?'':j.e,j.p,j.s,j.a,nm?'':j.c,eff(j.p,j.a)===null?'':eff(j.p,j.a).toFixed(1)+'%']);
+  if(multi)j.sp.forEach(x=>{csv.push([comp,j.job,x.spec,x.o,nm?'':x.e,x.p,x.s,x.a,nm?'':x.c,eff(x.p,x.a)===null?'':eff(x.p,x.a).toFixed(1)+'%']);if(open)rows.push(row('<span style="padding-left:22px;color:#9fc0ff">'+esc(x.spec)+'</span>',x))})});
+ const T=jobs.reduce((a,j)=>{['o','e','p','s','a','c'].forEach(k=>a[k]+=j[k]);return a},{o:0,e:0,p:0,s:0,a:0,c:0});
+ return {T,jobs,eff:eff(T.p,T.a),csv,html:tbl(['Job Name','Opening','Expected Production','Production (Actual, '+comp+')','Scrap ('+comp+')','Actual Production (Prod+Scrap)','Closing','Efficiency','Status'],rows,'No slitting or production for this filter'),cards:()=>[[fm(T.o),'Opening'],[ex(T.e),'Expected Production (Slitting '+(comp==='CAN'?'Body':comp)+')'],[fm(T.p),'Production (Actual, '+comp+')'],[fm(T.s),'Scrap ('+comp+')'],[fm(T.a),'Actual Production (Prod + Scrap)'],[nm?'-':fm(T.c),'Closing (to next month\'s Opening)'],[eff(T.p,T.a)===null?'-':eff(T.p,T.a).toFixed(1)+'%','Efficiency (Production / Actual)']]}}
+VIEWS.rprod=()=>{const MS=RPMS();
+ rep('Production report',RPM==='CAN'?'Expected production (Slitting Body, starting from the slit blanks on the INSTOCK skids on 1 Jul 2026) against Actual production (Production + Scrap), with efficiency. Closing of a month is the Opening of the next.':'Expected (Slitting) against Actual (Production + Scrap) for Lid, Bottom and Tagger, starting from the slit blanks on the INSTOCK skids on 1 Jul 2026. Tagger has no slitting, so only its production is shown.',
+ `<div class="seg"><button class="${RPM==='CAN'?'on':''}" id="mc">CAN</button><button class="${RPM==='CAN'?'':'on'}" id="mo">Components</button></div>`+fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))+fl('v','Vendor',selOpts(uniq(SKIDS,x=>x.vendor),'All vendors'))+fl('a','Variant',selOpts(uniq(SKIDS,x=>x.variant),'All variants'))+fl('m','Month','<option value="">All months</option>'+MS.slice().reverse().map(x=>`<option value="${x}">${mname(x)}</option>`).join(''))+(RPM==='CAN'?'':fl('c','Component','<option value="">All (Lid / Bottom / Tagger)</option><option>LID</option><option>BOTTOM</option><option>TAGGER</option>')),
+ ()=>{const F={j:$('#j').value,s:$('#s').value,v:$('#v').value,a:$('#a').value},sel=$('#m').value,lab=sel?mname(sel):'All months';
+  if(RPM==='CAN'){const A=rpSection('CAN',F,sel),O=F.j?rpSection('CAN',{...F,j:'',s:''},sel,F.j):null;
+   return {kp:A.cards(),html:A.html+(O?`<div class="sect" style="margin-top:14px">Other jobs - ${lab}</div>`+O.html:'')+`<div class="mut" style="margin-top:8px">Opening = slit Body blanks already on the INSTOCK skids on 1 Jul 2026 (and any slitting before it) for the first month; after that the Closing of the month before. Expected = Body blanks slit in the month (layout per skid x slitting count). Actual = CAN Production + Scrap. Closing = Opening + Expected - Actual. Click a job name to open it; jobs with several specs expand by spec.</div>`,csv:[['Component','Job Name','Job Spec','Opening','Expected','Production','Scrap','Actual','Closing','Efficiency']].concat(A.csv)}}
+  const cl=$('#c').value?[$('#c').value]:['LID','BOTTOM','TAGGER'],S=cl.map(c=>({c,r:rpSection(c,F,sel)}));
+  return {kp:cl.length===1?S[0].r.cards():null,html:S.map(x=>`<div class="sect" style="margin-top:12px">${x.c} - ${lab}${cl.length>1?` <span class="mut" style="font-weight:400">Opening ${Math.round(x.r.T.o).toLocaleString('en-IN')} - Expected ${x.c==='TAGGER'?'N/A':Math.round(x.r.T.e).toLocaleString('en-IN')} - Production ${Math.round(x.r.T.p).toLocaleString('en-IN')} - Scrap ${Math.round(x.r.T.s).toLocaleString('en-IN')} - Actual ${Math.round(x.r.T.a).toLocaleString('en-IN')} - Closing ${x.c==='TAGGER'?'-':Math.round(x.r.T.c).toLocaleString('en-IN')}</span>`:''}</div>`+x.r.html).join('')+`<div class="mut" style="margin-top:8px">Expected = Lid / Bottom blanks slit (a Body-only job such as LID FRAME has none). Actual = component Production + Scrap. A Bottom that is not run as its own production (BUSH) shows only the slit side here; its stock position is in Stock Analysis.</div>`,csv:[['Component','Job Name','Job Spec','Opening','Expected','Production','Scrap','Actual','Closing','Efficiency']].concat(S.flatMap(x=>x.r.csv))}});
  $('#mc').onclick=()=>{RPM='CAN';VIEWS.rprod()};$('#mo').onclick=()=>{RPM='COMP';VIEWS.rprod()}};
 
 /* 4 Scrap report */
@@ -2040,12 +2064,13 @@ const sumA=(a,f)=>a.reduce((x,r)=>x+(+f(r)||0),0);
 const dayBefore=d=>new Date(Date.parse(d)-864e5).toISOString().slice(0,10);
 /* Slit blanks ledger (pieces): Opening = INSTOCK pieces already slit on 1 Jul 2026 (Slitting tab) + slit before the period - used before; Slit = layout x sheets of the period; Used = production of the period (a BODY / LID / BOTTOM entry uses its own blank, a CAN entry uses one body blank; lids and bottoms are already used by their own entries; actual + scrap); Closing = Opening + Slit - Used */
 const BLKC=['BODY','LID','BOTTOM'],BLKF={BODY:['body','bsl'],LID:['lid','lsl'],BOTTOM:['bottom','tsl']};
-function blankFlow(st,end){const M=new Map(),G=(j,sp,c)=>{const k=jsk(j,sp)+'|'+c;let o=M.get(k);if(!o){o={job:j,spec:sp,comp:c,o:0,s:0,u:0,c:0};M.set(k,o)}return o},pre=dayBefore(st);
- /* components a job really has = the components named on its skids (plus any real LID/BOTTOM production). A BODY-only job (e.g. LID FRAME) never gets Lid or Bottom blanks. */
- const AC=new Map(),ac=(j,sp)=>{const k=jsk(j,sp);let z=AC.get(k);if(!z){z=new Set();AC.set(k,z)}return z};
+/* components a job really has = the components named on its skids (plus any real LID/BOTTOM production). A BODY-only job (e.g. LID FRAME) never gets Lid or Bottom blanks. */
+function mkOkc(){const AC=new Map(),ac=(j,sp)=>{const k=jsk(j,sp);let z=AC.get(k);if(!z){z=new Set();AC.set(k,z)}return z};
  SLITS.forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(!k)return;const J=slJ(r,k),z=ac(J.job,J.spec);String(k.comp||'').toUpperCase().split(/[,\s]+/).forEach(c=>{if(c)z.add(c)});if(!String(k.comp||'').trim())BLKC.forEach(c=>z.add(c))});
  PROD.forEach(r=>{const cc=String(r.comp||'').toUpperCase();if(BLKC.includes(cc)&&((+r.actual||0)+(+r.scrap||0))>0)ac(r.job,r.spec).add(cc)});
- const okc=(j,sp,c)=>{const z=AC.get(jsk(j,sp));return !z||!z.size||z.has(c)};
+ return (j,sp,c)=>{const z=AC.get(jsk(j,sp));return !z||!z.size||z.has(c)}}
+function blankFlow(st,end){const M=new Map(),G=(j,sp,c)=>{const k=jsk(j,sp)+'|'+c;let o=M.get(k);if(!o){o={job:j,spec:sp,comp:c,o:0,s:0,u:0,c:0};M.set(k,o)}return o},pre=dayBefore(st);
+ const okc=mkOkc();
  SLITS.forEach(r=>{const k=SKIDS.find(x=>x.no===r.skid);if(!k)return;const J=slJ(r,k),ins=/^INSTOCK/i.test(r.skid||'');
   BLKC.forEach(c=>{if(!okc(J.job,J.spec,c))return;const f=BLKF[c],n=ins?(+r[f[1]]||0):(+r[f[0]]||0)*(+r.count||0);if(!n)return;const o=G(J.job,J.spec,c);if(ins||r.date<=pre)o.o+=n;else if(r.date<=end)o.s+=n})});
  PROD.forEach(r=>{const q=(+r.actual||0)+(+r.scrap||0);if(!q)return;const cc=String(r.comp||'').toUpperCase(),cs=cc==='CAN'?['BODY']:BLKC.includes(cc)?[cc]:[];cs.forEach(c=>{const o=G(r.job,r.spec,c);if(r.date<=pre){if(r.date>STOCK_BASE)o.o-=q}else if(r.date<=end)o.u+=q})});
