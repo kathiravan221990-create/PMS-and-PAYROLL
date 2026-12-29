@@ -1041,7 +1041,7 @@ VIEWS.dashboard=async()=>{
    const dayB=mon?b/dim:b,dayH=mon?h/dim:h;const mig=e.grp==='Migrant'||e.grp==='12 HR Migrant';
    const otFull=mig?(((mon?(b+h)/div:b+h)+inc)/hpd):((mon?b/div:b)/hpd*otm);
    const otRate=(e.grp==='12 HR Migrant'||e.ot_applicable===false)?0:otFull;const omOK=!(e.grp==='12 HR Migrant'||e.ot_applicable===false);
-   if(code==='P'||code==='HD'){add(f?'fp':'mp');const k=code==='HD'?.5:1;sum('pd',k);if(e.van_basis&&e.van_basis!=='none'){sum('vn',k);add('vh')}const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P')?(Number(e.sunday_rate)||0):0;
+   if(code==='P'||code==='HD'){add(f?'fp':'mp');const k=code==='HD'?.5:1;sum('pd',k);if(e.van_basis&&e.van_basis!=='none'){sum('vn',k);add('vh')}const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P'&&!e.paid_weekly_off)?(Number(e.sunday_rate)||0):0;
     if(e.grp==='12 HR Migrant'){sum('x12',k*.5);}sum('oh',ot);sum('om',omOK?ot:0);sum('pay',wage+otp+sun);sum(f?'wf':'wm',wage+otp+sun);sum('ot',otp);sum('gx',wage+otp+sun);sum('eb',dayB*k);if(e.pf_applicable!==false)sum('ebp',dayB*k);if(e.esi_applicable!==false)sum('gxe',wage+otp+sun);
     if(!MODEV){const tt=terms[e.contractor_id]||{};const g=wage+otp+sun;const bb=dayB*k;
      EL.push({id:e.emp_id,ot,om:omOK?ot:0,x12:e.grp==='12 HR Migrant'?k*.5:0,n:e.name,c:e.contractor,k,g,pfe:e.pf_applicable!==false?Math.round(bb*(Number(tt.epf_rate)||0)):0,ese:e.esi_applicable!==false?Math.round(g*(Number(tt.esic_rate)||0)):0,sv:tt.service_mode==='percent_gross'?Math.round(g*(Number(tt.service_rate)||0)):tt.service_mode==='per_man_day'?Math.round(k*(Number(tt.service_rate)||0)):0,vn:(e.van_basis&&e.van_basis!=='none')?k*VANR:0,gr:tt.gst_rate!=null&&tt.gst_rate!==''?Number(tt.gst_rate):(Number(rl.gst_rate_default)||0.18)})}}
@@ -1211,7 +1211,7 @@ table.hlx .nm{font-size:19px}
     const R=E[e.emp_id]||(E[e.emp_id]={id:e.emp_id,name:e.name,cid:e.contractor_id,con:e.contractor,grp:e.grp,fx:mon,g:e.gender,pfOK:e.pf_applicable!==false,esOK:e.esi_applicable!==false,xw:0,xb:0,pr:0,k:0,bas:0,hra:0,inc:0,sun:0,oh:0,om:0,aH:0,pH:0,aA:0,pA:0,hp:0,rate:otRate,van:0,x12:0});
     const CC=C[e.contractor_id]||(C[e.contractor_id]=Zc());
     if(code==='P'||code==='HD'){const k=code==='HD'?.5:1;R.pr++;R.k+=k;CC.h++;R.bas+=dayB*k;R.hra+=dayH*k;R.inc+=inc*k;
-     if(isSun&&code==='P')R.sun+=(Number(e.sunday_rate)||0);
+     if(isSun&&code==='P'&&!e.paid_weekly_off)R.sun+=(Number(e.sunday_rate)||0);
      if(e.van_basis&&e.van_basis!=='none')R.van+=k;
      if(e.grp==='12 HR Migrant'){R.x12+=k*.5;CC.x12+=k*.5;}
      R.oh+=ot;CC.oh+=ot;R.om+=omOK?ot:0;CC.om+=omOK?ot:0;
@@ -1453,7 +1453,7 @@ function calcDay(X,ex,xe,dY,sel,U,XF,fixed,svOn){
   const R=by[e.contractor_id]||(by[e.contractor_id]=Z());const dd=(e.days||[]).find(z=>z.d===dn);const code=dd?dd.code:'';const ot=dd?Number(dd.ot)||0:0;
   const b=Number(e.basic)||0,h=Number(e.hra)||0,inc=Number(e.incentive)||0,dayB=mon?b/dim:b,dayH=mon?h/dim:h;const mig=e.grp==='Migrant'||e.grp==='12 HR Migrant';
   const otFull=mig?(((mon?(b+h)/div:b+h)+inc)/hpd):((mon?b/div:b)/hpd*otm);const otRate=(e.grp==='12 HR Migrant'||e.ot_applicable===false)?0:otFull;const omOK=!(e.grp==='12 HR Migrant'||e.ot_applicable===false);
-  if(code==='P'||code==='HD'){const k=code==='HD'?.5:1;R.h+=k;R.hs++;if(e.van_basis&&e.van_basis!=='none')R.vn+=k;const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P')?(Number(e.sunday_rate)||0):0;
+  if(code==='P'||code==='HD'){const k=code==='HD'?.5:1;R.h+=k;R.hs++;if(e.van_basis&&e.van_basis!=='none')R.vn+=k;const wage=(dayB+dayH+inc)*k,otp=otRate*ot,sun=(isSun&&code==='P'&&!e.paid_weekly_off)?(Number(e.sunday_rate)||0):0;
    let tw=wage+otp+sun,bb=dayB*k;if(e.grp==='12 HR Migrant'){R.x12+=k*.5}
    R.oh+=ot;R.om+=omOK?ot:0;R.pay+=tw;R.ot+=otp;if(e.pf_applicable!==false)R.ebp+=bb;if(e.esi_applicable!==false)R.gxe+=tw}
   else if(code==='NH/PH'&&ot>0){R.oh+=ot;R.om+=omOK?ot:0;const hp=dayB/hpd*hx*ot;R.pay+=hp;R.ot+=hp;if(e.esi_applicable!==false)R.gxe+=hp}});
