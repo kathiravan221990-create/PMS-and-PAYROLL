@@ -2110,6 +2110,8 @@ const compClose=(c,j,sp,d)=>baseQ(j,sp,c)+compMade(c,j,sp,STOCK_BASE,d)-compUse(
 const asOn=d=>{const x=new Date(d+'T00:00:00Z'),n=x.getUTCDate(),o=n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th';return 'DAILY PRODUCTION REPORT AS ON '+n+o+' '+x.toLocaleString('en',{month:'short',timeZone:'UTC'}).toUpperCase()+' '+x.getUTCFullYear()};
 let DPM='CAN';
 const jobsOf=()=>{const m=new Map();PROD.forEach(r=>{const k=jsk(r.job,r.spec);if(!m.has(k))m.set(k,r)});OPEN_ST.forEach(x=>{const k=jsk(x.job,x.spec);if(!m.has(k))m.set(k,{job:x.job,spec:x.spec,shape:x.shape,colour:'',variant:'',vendor:'',nopp:true})});return [...m.values()]};
+/* jobs for the Daily report = jobsOf() + job/spec that appear only in Outward (dispatch without any CAN production or opening stock) */
+const djobs=()=>{const a=jobsOf(),k=new Set(a.map(r=>jsk(r.job,r.spec)));OUT.forEach(o=>{const x=jsk(o.job,o.spec);if(!k.has(x)){k.add(x);a.push({job:o.job,spec:o.spec,shape:o.shape,colour:o.colour||'',variant:o.variant||'',vendor:o.vendor||'',nopp:true})}});return a};
 VIEWS.daily=()=>{
  const dates=[...new Set(PROD.filter(r=>DPM!=='CAN'||r.comp==='CAN').map(r=>r.date).concat(DPM==='CAN'?OUT.map(o=>o.date):[]))].filter(d=>d&&d<=TODAY).sort().reverse();
  rep('Daily production report',DPM==='CAN'?'Job-wise Opening / Production / Dispatch / FG / SFG / Closing for one day, then Stock as of that day grouped by shape, and Non-moving stock. Opens on the latest day with CAN production or Outward dispatch. Dispatch comes from the Outward tab.':'Lid, Bottom and Tagger stock for one day. Bottom is used up by the CAN production plus scrap of the same day; Lid and Tagger by the CAN dispatch of the same day. Body is not tracked here.',
@@ -2118,13 +2120,13 @@ VIEWS.daily=()=>{
  ()=>{const dt=$('#d').value,jf=$('#j').value,sf=$('#s').value,mf=$('#m').value;if(mf&&dt.slice(0,7)!==mf){const f=dates.find(x=>x.slice(0,7)===mf);if(f&&f!==dt){$('#d').value=f}}
   const D=$('#d').value,pv=dayBefore(D),hd=`<div style="font-weight:700;color:#ffd777;margin-bottom:6px">${asOn(D)}</div>`;
   if(DPM==='CAN'){
-   const N=x=>(+x||0).toLocaleString('en-IN'),ks=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)&&(canProd(r.job,r.spec,pv,D).length||dispQ(r.job,r.spec,pv,D)));
+   const N=x=>(+x||0).toLocaleString('en-IN'),ks=djobs().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)&&(canProd(r.job,r.spec,pv,D).length||dispQ(r.job,r.spec,pv,D)));
    const cs=ks.map(b=>{const rs=canProd(b.job,b.spec,pv,D),op=canClose(b.job,b.spec,pv),pr=sumA(rs,r=>r.actual),fg=sumA(rs,r=>r.fg),sf2=sumA(rs,r=>r.sfg),dp=dispQ(b.job,b.spec,pv,D);return {b,op,pr,dp,fg,sf:sf2,cl:op+pr-dp}});
    const h=['Date','Job Name','Job Spec','Opening stock','Production','Dispatch','FG','SFG','Closing stock','Check'],raw=cs.map(c=>[D,c.b.job,c.b.spec,c.op,c.pr,c.dp,c.fg,c.sf,c.cl,c.cl<0?'Negative stock':c.op+c.pr<c.dp?'Error':'OK']);
    const rows=cs.map((c,i)=>{const r=raw[i];return [r[0],esc(r[1]),esc(r[2]),N(r[3]),N(r[4]),N(r[5]),N(r[6]),N(r[7]),`<b>${N(r[8])}</b>`,r[9]==='OK'?tg('ok','OK'):tg('bad',r[9])]});
    // STOCK AS OF: Live = CAN production within the last 61 days (Elite rule); everything else with stock is Non-moving
    const GO=['BUSH','WALLET','ABU JABAL','RECTANGLE','OVAL','SQUARE','ROUND'],OV={'BUSH 65MM':'BUSH','WALLET 27MM AUTO':'WALLET','WALLET 27MM MANUAL':'WALLET','AJ 162MM':'ABU JABAL'},grp=r=>OV[r.job]||String(r.shape||'').toUpperCase().trim()||'OTHER',gi=g=>{const i=GO.indexOf(g);return i<0?99:i};
-   const all=jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).map(r=>{const cl=canClose(r.job,r.spec,D),rs=canProd(r.job,r.spec,pv,D);const last=PROD.filter(x=>x.comp==='CAN'&&jsk(x.job,x.spec)===jsk(r.job,r.spec)&&+x.actual>0&&x.date<=D).map(x=>x.date).sort().pop();const days=last?Math.round((Date.parse(D)-Date.parse(last))/864e5):null;
+   const all=djobs().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).map(r=>{const cl=canClose(r.job,r.spec,D),rs=canProd(r.job,r.spec,pv,D);const last=PROD.filter(x=>x.comp==='CAN'&&jsk(x.job,x.spec)===jsk(r.job,r.spec)&&+x.actual>0&&x.date<=D).map(x=>x.date).sort().pop();const days=last?Math.round((Date.parse(D)-Date.parse(last))/864e5):null;
      return {r,cl,last,days,fg:sumA(rs,x=>x.fg),sfg:sumA(rs,x=>x.sfg),g:grp(r),live:last!=null&&days<=61}});
    const live=all.filter(x=>x.live).sort((a,b)=>gi(a.g)-gi(b.g)||a.g.localeCompare(b.g)||a.r.job.localeCompare(b.r.job)||a.r.spec.localeCompare(b.r.spec)),nm=all.filter(x=>!x.live&&x.cl!==0).sort((a,b)=>a.r.job.localeCompare(b.r.job)||a.r.spec.localeCompare(b.r.spec));
    const h3=['Job Name','Job Spec','Stock','FG','SFG'],h2=['Job Name','Job Spec','Stock','Last CAN production','Reason'];let cg=null,st='';
@@ -2136,7 +2138,7 @@ VIEWS.daily=()=>{
    return {kp:null,
     html:kpCards([[ks.length,'Jobs with activity'],[N(cs.reduce((a,c)=>a+c.pr,0)),'Production (FG + SFG)'],[N(cs.reduce((a,c)=>a+c.dp,0)),'Dispatch'],[live.length,'Live jobs'],[nm.length,'Non-moving jobs'],[ng,'Live jobs with negative stock']],1,(c,i)=>i===5&&c[0]>0)+hd+tbl(h,rows,'No CAN production or dispatch on this date')+'<div class="mut" style="margin:6px 0 14px">Closing = Opening + Production (FG + SFG) − Dispatch. Scrap is never part of stock.</div>'+stT+`<div class="sect">Non-moving stock</div>`+tbl(h2,r2,'No non-moving stock'),csv:x1.concat(x2,x3)}}
   const cf=$('#c').value,cl=cf?[cf]:['LID','BOTTOM','TAGGER'],rows=[];let neg=0;
-  jobsOf().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).forEach(b=>cl.forEach(c=>{if(!baseQ(b.job,b.spec,c)&&!PROD.some(r=>r.comp===c&&jsk(r.job,r.spec)===jsk(b.job,b.spec)))return;const made=compMade(c,b.job,b.spec,pv,D),use=compUse(c,b.job,b.spec,pv,D);if(!made&&!use)return;
+  djobs().filter(r=>(!jf||r.job===jf)&&(!sf||r.spec===sf)).forEach(b=>cl.forEach(c=>{if(!baseQ(b.job,b.spec,c)&&!PROD.some(r=>r.comp===c&&jsk(r.job,r.spec)===jsk(b.job,b.spec)))return;const made=compMade(c,b.job,b.spec,pv,D),use=compUse(c,b.job,b.spec,pv,D);if(!made&&!use)return;
    const op=compClose(c,b.job,b.spec,pv),cc=op+made-use;if(cc<0)neg++;rows.push([esc(b.job),esc(b.spec),c,op.toLocaleString(),made.toLocaleString(),use.toLocaleString(),`<b>${cc.toLocaleString()}</b>`,cc<0?tg('bad','Closing below zero - a Production figure on or before this date is wrong'):tg('ok','OK')])}));
   const h=['Job Name','Job Spec','Component','Opening stock','Production','Consumption','Closing stock','Check'];
   return {kp:null,
