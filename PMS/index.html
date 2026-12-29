@@ -2109,7 +2109,7 @@ function blankFlow(st,end){const M=new Map(),G=(j,sp,c)=>{const k=jsk(j,sp)+'|'+
 // CAN balance AFTER the given date
 const canClose=(j,sp,d)=>baseQ(j,sp,'CAN')+sumA(canProd(j,sp,STOCK_BASE,d),r=>r.actual)-dispQ(j,sp,STOCK_BASE,d);
 // component balance AFTER the given date
-const compUse=(c,j,sp,from,to)=>c==='BOTTOM'?sumA(canProd(j,sp,from,to),r=>(+r.actual)+(+r.scrap||0)):dispQ(j,sp,from,to);
+const compUse=(c,j,sp,from,to)=>c==='BOTTOM'?sumA(canProd(j,sp,from,to),r=>(+r.actual)+(+r.scrap||0)):c==='TAGGER'?sumA(canProd(j,sp,from,to),r=>+r.actual):dispQ(j,sp,from,to);
 const compMade=(c,j,sp,from,to)=>sumA(PROD.filter(r=>r.comp===c&&jsk(r.job,r.spec)===jsk(j,sp)&&r.date>from&&r.date<=to),r=>r.actual);
 const compClose=(c,j,sp,d)=>baseQ(j,sp,c)+compMade(c,j,sp,STOCK_BASE,d)-compUse(c,j,sp,STOCK_BASE,d);
 const asOn=d=>{const x=new Date(d+'T00:00:00Z'),n=x.getUTCDate(),o=n%10===1&&n!==11?'st':n%10===2&&n!==12?'nd':n%10===3&&n!==13?'rd':'th';return 'DAILY PRODUCTION REPORT AS ON '+n+o+' '+x.toLocaleString('en',{month:'short',timeZone:'UTC'}).toUpperCase()+' '+x.getUTCFullYear()};
@@ -2121,7 +2121,7 @@ const djobs=()=>{const a=jobsOf(),k=new Set(a.map(r=>jsk(r.job,r.spec)));OUT.for
 const sfgOf=(j,sp,d,cl)=>{let b=null;PROD.forEach(r=>{if(r.comp==='CAN'&&r.date<=d&&jsk(r.job,r.spec)===jsk(j,sp)&&(!b||r.date>b.date||(r.date===b.date&&r.id>b.id)))b=r});if(!b||b.sfg==null||b.sfg==='')return null;const sf=Math.max(0,Math.min(+b.sfg||0,Math.max(0,cl)));return {sf,fg:Math.max(0,cl)-sf,on:b.date}};
 VIEWS.daily=()=>{
  const dates=[...new Set(PROD.filter(r=>DPM!=='CAN'||r.comp==='CAN').map(r=>r.date).concat(DPM==='CAN'?OUT.map(o=>o.date):[]))].filter(d=>d&&d<=TODAY).sort().reverse();
- rep('Daily production report',DPM==='CAN'?'Job-wise Opening / Production / Dispatch / FG / SFG / Closing for one day, then Stock as of that day grouped by shape, and Non-moving stock. Opens on the latest day with CAN production or Outward dispatch. Dispatch comes from the Outward tab.':'Lid, Bottom and Tagger stock for one day. Bottom is used up by the CAN production plus scrap of the same day; Lid and Tagger by the CAN dispatch of the same day. Body is not tracked here.',
+ rep('Daily production report',DPM==='CAN'?'Job-wise Opening / Production / Dispatch / FG / SFG / Closing for one day, then Stock as of that day grouped by shape, and Non-moving stock. Opens on the latest day with CAN production or Outward dispatch. Dispatch comes from the Outward tab.':'Lid, Bottom and Tagger stock for one day. Bottom is used up by the CAN production plus scrap of the same day; Tagger by the CAN production of the same day; Lid by the CAN dispatch of the same day. Body is not tracked here.',
  `<div class="seg"><button class="${DPM==='CAN'?'on':''}" id="mc">CAN</button><button class="${DPM==='CAN'?'':'on'}" id="mo">Components</button></div>`+
  fl('d','Date',dates.map(d=>`<option>${d}</option>`).join(''))+monSel(PROD)+fl('j','Job Name',selOpts(jmJobs(),'All jobs'))+fl('s','Job Spec',selOpts(jmSpecs(''),'All specs'))+(DPM==='CAN'?'':fl('c','Component','<option value="">All (Lid / Bottom / Tagger)</option><option>LID</option><option>BOTTOM</option><option>TAGGER</option>')),
  ()=>{const dt=$('#d').value,jf=$('#j').value,sf=$('#s').value,mf=$('#m').value;if(mf&&dt.slice(0,7)!==mf){const f=dates.find(x=>x.slice(0,7)===mf);if(f&&f!==dt){$('#d').value=f}}
