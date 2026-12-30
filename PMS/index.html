@@ -2429,20 +2429,22 @@ table.hdt{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}tabl
 @media(max-width:700px){.hrw{padding:8px!important}}`;document.head.appendChild(HRCSS);
 let HR={d:null,t:0,open:{},tmr:null,sel:null};
 const hrLab=h=>String(h).padStart(2,'0')+'-'+String((h+1)%24).padStart(2,'0'),hrN=n=>Math.round(+n||0).toLocaleString('en-IN');
-const hrErr=e=>{const m=String((e&&e.message)||e||''),x=/previous_hour_missing:(\d+)/.exec(m);if(x)return 'Hour '+hrLab(+x[1])+' is not entered. Enter it first.';
- const t={hourly_today_only:'Hourly entry is for today only.',future_hour_locked:'That hour has not started yet.',reason_required:'Type the reason for no production.',qty_invalid:'Enter a valid quantity.',max_three_jobs:'Only 3 jobs can be monitored at a time.',choose_at_least_one_job:'Keep at least 1 job.',job_not_monitored:'This job is not being monitored.',job_has_no_matrix_target:'This job has no target in the Man Power Matrix.',man_power_required:'Enter the man power.'};
+const hrErr=e=>{const m=String((e&&e.message)||e||''),mu=/mark_already_used:(\w+)/.exec(m);if(mu)return HRM[mu[1]]+' is already marked on another hour for this job today.';const x=/previous_hour_missing:(\d+)/.exec(m);if(x)return 'Hour '+hrLab(+x[1])+' is not entered. Enter it first.';
+ const t={hourly_today_only:'Hourly entry is for today only.',future_hour_locked:'That hour has not started yet.',reason_required:'Type the reason for no production.',qty_invalid:'Enter a valid quantity.',max_three_jobs:'Only 3 jobs can be monitored at a time.',bad_mark:'Pick a valid hour type.',choose_at_least_one_job:'Keep at least 1 job.',job_not_monitored:'This job is not being monitored.',job_has_no_matrix_target:'This job has no target in the Man Power Matrix.',man_power_required:'Enter the man power.'};
  for(const k in t)if(m.includes(k))return t[k];return cleanErr(m)};
 async function hrLoad(force){if(force||!HR.d||Date.now()-HR.t>30000){const {data,error}=await R('hourly_get');if(error)throw error;HR.d=data;HR.t=Date.now()}return HR.d}
 const hrNow=()=>Math.min(1439,(HR.d.hour*60+HR.d.minute)+Math.floor((Date.now()-HR.t)/60000));
+const HRF={LUNCH:.5,B1:.75,B2:.75,B3:.75},HRM={LUNCH:'Lunch',B1:'Break 1',B2:'Break 2',B3:'Break 3'},HRT={LUNCH:'Lunch 30 min',B1:'Break 1 - 45 min',B2:'Break 2 - 45 min',B3:'Break 3 - 45 min'};
 const hrCls=p=>p==null?'':p>=100?'g':p>=90?'a':'r';
 function hrCalc(j){const hT=(+j.target||0)/8,rows={};(j.rows||[]).forEach(r=>rows[r.hour]=r);const hs=Object.keys(rows).map(Number).sort((a,b)=>a-b),nm=hrNow(),NH=Math.floor(nm/60),fr=(nm%60)/60;
- const st=hs.length?hs[0]:null,act=hs.reduce((a,h)=>a+(+rows[h].qty||0),0),el=st==null?0:Math.max(0,NH-st+fr),tt=hT*el,pct=tt>0?act/tt*100:null;
+ const st=hs.length?hs[0]:null,act=hs.reduce((a,h)=>a+(+rows[h].qty||0),0),el=st==null?0:Math.max(0,NH-st+fr),ht=h=>hT*(HRF[(rows[h]||{}).mark]||1);let tt=0;if(st!=null)for(let h=st;h<=NH;h++)tt+=ht(h)*(h===NH?fr:1);const pct=tt>0?act/tt*100:null;
  const mps=hs.filter(h=>!rows[h].no_prod).map(h=>+rows[h].mp||0),mpAvg=mps.length?mps.reduce((a,b)=>a+b,0)/mps.length:0;const miss=[];if(st!=null)for(let h=st;h<NH;h++)if(!rows[h])miss.push(h);
- return {hT,rows,hs,NH,st,act,tt,pct,mpAvg,miss,el}}
+ return {hT,ht,rows,hs,NH,st,act,tt,pct,mpAvg,miss,el}}
 function hrCard(j,ent){const c=hrCalc(j),k=hrCls(c.pct),sc=Math.max(c.tt,c.act,1),op=HR.open[j.job_id];let det='';
  if(op){let tr='';if(c.st==null)tr='<tr><td colspan="5">No hour entered yet today</td></tr>';else{for(let h=c.st;h<=c.NH;h++){const r=c.rows[h];
-  if(r&&r.no_prod)tr+=`<tr><td>${hrLab(h)}</td><td>${hrN(c.hT)}</td><td colspan="3">No production - ${esc(r.reason||'')}</td></tr>`;
-  else if(r){const p=c.hT?r.qty/c.hT*100:0;tr+=`<tr><td>${hrLab(h)}${h===c.NH?' (now)':''}</td><td>${hrN(c.hT)}</td><td><b>${hrN(r.qty)}</b></td><td class="${hrCls(p)}" style="color:${p>=100?'#34d399':p>=90?'#fbbf24':'#ff8a8a'}">${h===c.NH?'':Math.round(p)+'%'}</td><td>${r.mp}</td></tr>`}
+  const tg=r&&r.mark?`<br><small style="color:#f2c94c">${HRM[r.mark]}</small>`:'';
+  if(r&&r.no_prod)tr+=`<tr><td>${hrLab(h)}${tg}</td><td>${hrN(c.ht(h))}</td><td colspan="3">No production - ${esc(r.reason||'')}</td></tr>`;
+  else if(r){const p=c.ht(h)?r.qty/c.ht(h)*100:0;tr+=`<tr><td>${hrLab(h)}${h===c.NH?' (now)':''}${tg}</td><td>${hrN(c.ht(h))}</td><td><b>${hrN(r.qty)}</b></td><td class="${hrCls(p)}" style="color:${p>=100?'#34d399':p>=90?'#fbbf24':'#ff8a8a'}">${h===c.NH?'':Math.round(p)+'%'}</td><td>${r.mp}</td></tr>`}
   else tr+=`<tr class="miss"><td>${hrLab(h)}${h===c.NH?' (now)':''}</td><td>${hrN(c.hT)}</td><td colspan="3">not entered</td></tr>`}
   tr+=`<tr class="lk"><td colspan="5">Later hours are locked until they start</td></tr>`}det=`<table class="hdt"><tr><th>Hour</th><th>Target</th><th>Actual</th><th>%</th><th>Man power</th></tr>${tr}</table>`}
  return `<div class="hcard" data-hj="${j.job_id}"><div class="hh"><span>${esc(j.job)}</span><span class="hp ${k}">${c.pct==null?'not started':Math.round(c.pct)+'%'}</span></div>
@@ -2473,20 +2475,22 @@ async function hrEntry(jid,editH){let d;try{d=await hrLoad(true)}catch(e){return
  let st=c.st==null?(HR.sel&&HR.sel.j===jid?HR.sel.h:NH):c.st;if(c.st==null&&st>NH)st=NH;
  const missing=[];for(let h=st;h<NH;h++)if(!c.rows[h])missing.push(h);
  const target=editH!=null?editH:(missing.length?missing[0]:NH),r=c.rows[target],lastMp=(()=>{for(let h=NH;h>=0;h--)if(c.rows[h]&&!c.rows[h].no_prod)return c.rows[h].mp;return j.mp||''})();
- const strip=[];for(let h=st;h<=NH;h++){const rr=c.rows[h];strip.push(`<div class="hst ${rr?'done':h===NH?'cur':'miss'} ${h===target?'sel':''}" data-h="${h}">${hrLab(h)}<br>${rr?(rr.no_prod?'none':hrN(rr.qty)):h===NH?'now':'missing'}</div>`)}
+ const strip=[];for(let h=st;h<=NH;h++){const rr=c.rows[h];strip.push(`<div class="hst ${rr?'done':h===NH?'cur':'miss'} ${h===target?'sel':''}" data-h="${h}">${hrLab(h)}<br>${rr?(rr.no_prod?'none':hrN(rr.qty)):h===NH?'now':'missing'}${rr&&rr.mark?'<br><small>'+HRM[rr.mark]+'</small>':''}</div>`)}
  const startSel=c.st==null?`<label>First hour of this job today<select id="hst">${Array.from({length:NH+1},(_,h)=>h).reverse().map(h=>`<option value="${h}" ${h===st?'selected':''}>${hrLab(h)}</option>`).join('')}</select></label>`:'';
- box.innerHTML=`<div class="hsheet"><h3>${esc(j.job)} · CAN</h3><div class="mut" style="color:#5a6b86">Now ${String(NH).padStart(2,'0')}:${String(hrNow()%60).padStart(2,'0')} · hour target ${hrN(c.hT)}</div>${startSel}<div class="hstrip">${strip.join('')}</div><div class="mut" style="color:#5a6b86;font-size:11px">Later hours are locked until they start.</div>
+ box.innerHTML=`<div class="hsheet"><h3>${esc(j.job)} · CAN</h3><div class="mut" style="color:#5a6b86">Now ${String(NH).padStart(2,'0')}:${String(hrNow()%60).padStart(2,'0')} · target for this hour <b id="hth">${hrN(c.ht(target))}</b></div>${startSel}<div class="hstrip">${strip.join('')}</div><div class="mut" style="color:#5a6b86;font-size:11px">Later hours are locked until they start.</div>
  ${editH==null&&missing.length?`<div class="hmsg w">${hrLab(target)} is not entered. Enter it first; the next hour opens after that.</div>`:editH!=null?'':`<div class="hmsg o">Entering the current hour ${hrLab(NH)}. Update it again as the hour goes on.</div>`}
+ <label>Hour type</label><select id="hk">${[['','Normal hour (60 min)'],['LUNCH','Lunch (30 min)'],['B1','Break 1 (45 min)'],['B2','Break 2 (45 min)'],['B3','Break 3 (45 min)']].map(([v,l])=>{const used=v&&Object.keys(c.rows).some(h=>+h!==target&&c.rows[h].mark===v);return `<option value="${v}" ${used?'disabled':''} ${(r&&r.mark||'')===v?'selected':''}>${l}${used?' - used':''}</option>`}).join('')}</select>
  <label>Man power used (nos) - Matrix ${j.mp||'-'}${c.st==null?' · type the people on this job now':''}</label><input type="number" id="hm" inputmode="numeric" min="1" placeholder="${j.mp||''}" value="${r&&!r.no_prod?r.mp:(c.st==null?'':lastMp)}">
  <label>${hrLab(target)} - produced (Nos)</label><input type="number" id="hq" inputmode="numeric" min="0" value="${r&&!r.no_prod?r.qty:''}">
  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hn" style="width:20px;height:20px" ${r&&r.no_prod?'checked':''}> No production in this hour</label><div id="hrw" style="display:${r&&r.no_prod?'block':'none'}"><label>Reason</label><input type="text" id="hr_" value="${esc(r&&r.reason||'')}" style="font-size:16px"></div>
  <button class="hb" id="hsv">Save ${hrLab(target)}</button><button class="hb l" id="hbk">Back to jobs</button></div>`;
  if($('#hst'))$('#hst').onchange=()=>{HR.sel={j:jid,h:+$('#hst').value};hrEntry(jid)};
  box.querySelectorAll('.hst:not(.fu)').forEach(x=>x.onclick=()=>{const h=+x.dataset.h;if(h!==target&&missing.length&&h>missing[0])return toast('Enter '+hrLab(missing[0])+' first',true);hrEntry(jid,h)});
+ $('#hk').onchange=()=>{$('#hth').textContent=hrN(c.hT*(HRF[$('#hk').value]||1))};
  $('#hn').onchange=()=>{$('#hrw').style.display=$('#hn').checked?'block':'none'};
  $('#hbk').onclick=()=>{box.innerHTML='';$('#hcs').style.display='';hrTabPaint()};
  $('#hsv').onclick=async()=>{const np=$('#hn').checked,q=+$('#hq').value,mp=+$('#hm').value;if(!np){if($('#hq').value==='')return toast('Enter the quantity',true);if(!(mp>0)){$('#hm').focus();return toast('Enter the man power used',true)}}
-  const b=$('#hsv');b.disabled=true;const {error}=await R('hourly_save',{p:{job_id:jid,hour:target,qty:np?0:q,man_power:np?0:mp,no_prod:np,reason:np?$('#hr_').value:''}});b.disabled=false;
+  const b=$('#hsv');b.disabled=true;const {error}=await R('hourly_save',{p:{job_id:jid,hour:target,qty:np?0:q,man_power:np?0:mp,no_prod:np,reason:np?$('#hr_').value:'',mark:$('#hk').value}});b.disabled=false;
   if(error)return toast(hrErr(error),true);toast(hrLab(target)+' saved');await hrLoad(true);
   hrEntry(jid)}}
 VIEWS.hourly=async()=>{$('#main').innerHTML=`<div class="card hrw" style="background:radial-gradient(500px 300px at 20% 0%,#1a4a9c,#0b2250 60%,#061433)"><h2 style="color:#fff">Hourly production <span class="live">LIVE</span></h2><div class="mut" style="color:#9db8e8;margin-bottom:8px">Production vs Matrix target for the jobs you watch. Open the hour entry on a job to type the hour's quantity. 24 hours · hour target = Matrix day target ÷ 8.</div><div id="hrTab">Loading...</div></div>`;await hrTabPaint()};
