@@ -855,7 +855,7 @@ OUT=[{id:1,date:'2026-11-09',so:'2600310',vendor:'CARATLANE TRADING PVT LTD - MH
 OUT.forEach(o=>o.jid=jobId(o.colour,o.variant,o.shape,o.vendor,o.job,o.spec));
 const owCheck=o=>{const p=(+o.boxes||0)*(+o.perbox||0);return {packed:p,diff:(+o.qty||0)-p,ok:p===(+o.qty||0)}};
 /* cans made for a Job ID = CAN actual production (FG / SFG are day-end balances of stock, never added up) + the 1 Jul opening stock of that job spec */
-const fgMade=(id,j,sp)=>{const rr=PROD.find(r=>jobId(r.colour,r.variant,r.shape,r.vendor,r.job,r.spec)===id)||OUT.find(o=>o.jid===id);const jb=j||(rr&&rr.job),spc=sp||(rr&&rr.spec);return PROD.filter(r=>r.comp==='CAN'&&jobId(r.colour,r.variant,r.shape,r.vendor,r.job,r.spec)===id).reduce((a,r)=>a+(+r.actual||0),0)+(jb?baseQ(jb,spc,'CAN')+asmQty(jb,spc,'CAN','','9999-12-31'):0)};
+const fgMade=(id,j,sp)=>{const rr=PROD.find(r=>jobId(r.colour,r.variant,r.shape,r.vendor,r.job,r.spec)===id)||OUT.find(o=>o.jid===id);const jb=j||(rr&&rr.job),spc=sp||(rr&&rr.spec);return PROD.filter(r=>r.comp==='CAN'&&jobId(r.colour,r.variant,r.shape,r.vendor,r.job,r.spec)===id).reduce((a,r)=>a+(+r.actual||0),0)+(jb?baseQ(jb,spc,'CAN')+asmId(jb,spc,id):0)};
 let OWM='';
 VIEWS.outward=()=>{
  $('#main').innerHTML=`<div id="kp"></div>
@@ -2106,6 +2106,8 @@ function asmFills(j,sp,c){if(!ASM_CFG.on)return [];const C=asmIdx(),k=jsk(j,sp)+
  const by=new Map();ev.forEach(e=>{if(e[0]<=cut)by.set(e[0],(by.get(e[0])||0)+e[1])});
  let cum=0,mm=0,prev=0;z=[];[...by.keys()].sort().forEach(d=>{cum+=by.get(d);mm=Math.max(mm,-cum);const fl=mm-prev;prev=mm;if(fl>0)z.push({d,q:fl})});
  C.f.set(k,z);return z}
+/* assumed production is credited to the vendor/variant (job id) that was dispatched on the fill date, in proportion to its dispatch that day, so one vendor line never takes another vendor's gap */
+const asmId=(j,sp,id)=>{const fl=asmFills(j,sp,'CAN');if(!fl.length)return 0;const O=OUT.filter(o=>jsk(o.job,o.spec)===jsk(j,sp));return Math.round(fl.reduce((a,f)=>{const day=O.filter(o=>o.date===f.d),t=day.reduce((x,o)=>x+(+o.qty||0),0);if(!t)return a;return a+f.q*day.filter(o=>o.jid===id).reduce((x,o)=>x+(+o.qty||0),0)/t},0))};
 const asmQty=(j,sp,c,from,to)=>asmFills(j,sp,c).reduce((a,f)=>f.d>from&&f.d<=to?a+f.q:a,0);
 function asmAll(c){if(!ASM_CFG.on)return [];const C=asmIdx(),o=[];C.keys.forEach(([j,sp])=>asmFills(j,sp,c).forEach(f=>o.push({job:j,spec:sp,date:f.d,q:f.q})));return o}
 const canProd=(j,sp,from,to)=>PROD.filter(r=>r.comp==='CAN'&&jsk(r.job,r.spec)===jsk(j,sp)&&r.date>from&&r.date<=to).concat(asmFills(j,sp,'CAN').filter(f=>f.d>from&&f.d<=to).map(f=>({id:null,comp:'CAN',job:j,spec:sp,date:f.d,actual:f.q,scrap:0,fg:0,sfg:0,asm:true})));
