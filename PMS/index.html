@@ -2194,44 +2194,46 @@ VIEWS.negstock=async()=>{
  $('#main').innerHTML='<div class="card"><h2>Negative Stock</h2><div class="mut">Reading every line ...</div></div>';
  const r=await R('negative_finder');
  if(r.error){$('#main').innerHTML='<div class="card"><h2>Negative Stock</h2><div class="mut">Could not load: '+esc(r.error.message||'error')+'</div></div>';return}
- const L=r.data||[];let q='',cf='',kf='',mf='',cl=false;
+ const L=r.data||[];let jf='',sf='',cf='',kf='',mf='',cl=false;
  const months=[...new Set(L.map(x=>(x.first_neg||'').slice(0,7)).filter(Boolean))].sort();
  const list=()=>{
   $('#main').innerHTML=`<div id="kp"></div><div class="card"><h2>Negative Stock</h2>
   <div class="mut" style="margin-bottom:8px">Every job line whose stock is below zero. Click a line to see its day-by-day ledger and open the exact Production or Dispatch entry to correct. Stock = Opening + Production made - used (dispatch).</div>
-  <div class="row noprint"><label>Search<input id="ns" placeholder="job or spec" value="${esc(q)}"></label>
+  <div class="row noprint"><label>Job Name<select id="nj"><option value="">All jobs</option>${[...new Set(L.map(x=>x.job))].sort().map(j=>`<option${jf===j?' selected':''}>${esc(j)}</option>`).join('')}</select></label>
+  <label>Job Spec<select id="nsp"><option value="">All specs</option>${[...new Set(L.filter(x=>!jf||x.job===jf).map(x=>x.spec))].sort().map(j=>`<option${sf===j?' selected':''}>${esc(j)}</option>`).join('')}</select></label>
   <label>Component<select id="nc"><option value="">All</option>${Object.keys(CN).map(k=>`<option value="${k}"${cf===k?' selected':''}>${CN[k]}</option>`).join('')}</select></label>
   <label>Cause<select id="nk"><option value="">All</option>${['Negative in first 10 days of July','Used more than made','No production entered'].map(k=>`<option${kf===k?' selected':''}>${k}</option>`).join('')}</select></label>
   <label>First negative in<select id="nm"><option value="">All months</option>${months.map(m=>`<option value="${m}"${mf===m?' selected':''}>${_mlab(m)}</option>`).join('')}</select></label>
   <label>View<select id="nv"><option value="a">As-is</option><option value="c"${cl?' selected':''}>Cleared (display only)</option></select></label></div>
   <div id="nl" style="margin-top:10px"></div></div>`;
   const draw=()=>{
-   const d=L.filter(x=>(!q||(x.job+' '+x.spec).toLowerCase().includes(q.toLowerCase()))&&(!cf||x.comp===cf)&&(!kf||cause(x)===kf)&&(!mf||(x.first_neg||'').slice(0,7)===mf));
+   const d=L.filter(x=>(!jf||x.job===jf)&&(!sf||x.spec===sf)&&(!cf||x.comp===cf)&&(!kf||cause(x)===kf)&&(!mf||(x.first_neg||'').slice(0,7)===mf));
    const tot=d.reduce((a,x)=>a+(+x.stock||0),0);
    $('#kp').innerHTML=`<div class="kpi"><div><b>${d.length}</b>Negative lines</div><div><b style="color:#ff8a8a">${cl?'0':fN(tot)}</b>${cl?'Shown as cleared (display only)':'Total negative (Nos)'}</div><div><b>${new Set(d.map(x=>x.job+'|'+x.spec)).size}</b>Jobs affected</div><div><b>${d.length?fd(d.map(x=>x.first_neg).filter(Boolean).sort()[0]):'-'}</b>Earliest negative</div></div>`;
    $('#nl').innerHTML=(cl?'<div class="tag warn" style="margin-bottom:8px">Display only. Nothing in the stock has changed.</div>':'')+`<div class="scroll"><table><tr><th>Job</th><th>Spec</th><th>Comp</th><th>Stock</th><th>Opening</th><th>Made</th><th>Used</th><th>First negative</th><th>Cause</th><th></th></tr>
-   ${d.map(x=>`<tr><td>${esc(x.job)}</td><td>${esc(x.spec)}</td><td>${CN[x.comp]||x.comp}</td><td>${cl?'<span class="mut">0 (was '+fN(x.stock)+')</span>':'<b style="color:#c0261c">'+fN(x.stock)+'</b>'}</td><td>${fN(x.opening)}</td><td>${fN(x.made)}</td><td>${fN(x.used)}</td><td>${fd(x.first_neg)}</td><td>${cause(x)}</td><td>${ib('eye','Ledger',`data-n="${x.spec_id}|${x.comp}"`)}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No negative lines for this filter.</td></tr>'}</table></div>`;
-   document.querySelectorAll('[data-n]').forEach(a=>a.onclick=()=>{const [sp,c]=a.dataset.n.split('|');ledger(L.find(x=>String(x.spec_id)===sp&&x.comp===c))})};
+   ${d.map(x=>`<tr><td>${esc(x.job)}</td><td>${esc(x.spec)}</td><td>${CN[x.comp]||x.comp}</td><td>${cl?'<span class="mut">0 (was '+fN(x.stock)+')</span>':`<a href="#" data-n="${x.spec_id}|${x.comp}" title="Open ledger at the first negative row" style="color:#c0261c;font-weight:700;text-decoration:underline">${fN(x.stock)}</a>`}</td><td>${fN(x.opening)}</td><td>${fN(x.made)}</td><td>${fN(x.used)}</td><td>${x.first_neg?`<a href="#" data-f="${x.spec_id}|${x.comp}" title="Open the entry on this date" style="font-weight:700;text-decoration:underline">${fd(x.first_neg)}</a>`:'-'}</td><td>${cause(x)}</td><td>${ib('eye','Ledger',`data-n="${x.spec_id}|${x.comp}"`)}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">No negative lines for this filter.</td></tr>'}</table></div>`;
+   document.querySelectorAll('[data-n]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const [sp,c]=a.dataset.n.split('|');ledger(L.find(x=>String(x.spec_id)===sp&&x.comp===c))});document.querySelectorAll('[data-f]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const [sp,c]=a.dataset.f.split('|');ledger(L.find(x=>String(x.spec_id)===sp&&x.comp===c),true)})};
   draw();
-  $('#ns').oninput=e=>{q=e.target.value;draw()};$('#nc').onchange=e=>{cf=e.target.value;draw()};$('#nk').onchange=e=>{kf=e.target.value;draw()};$('#nm').onchange=e=>{mf=e.target.value;draw()};$('#nv').onchange=e=>{cl=e.target.value==='c';draw()}};
+  $('#nj').onchange=e=>{jf=e.target.value;sf='';list()};$('#nsp').onchange=e=>{sf=e.target.value;draw()};$('#nc').onchange=e=>{cf=e.target.value;draw()};$('#nk').onchange=e=>{kf=e.target.value;draw()};$('#nm').onchange=e=>{mf=e.target.value;draw()};$('#nv').onchange=e=>{cl=e.target.value==='c';draw()}};
  const ss=(id,v)=>{const e=document.getElementById(id);if(!e||v==null)return;e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}))};
  const jk=l=>DB_JOBS.find(k=>k.job===l.job&&String(k.spec).toLowerCase()===String(l.spec).toLowerCase());
- const ledger=async l=>{
+ const openEntry=(k,id)=>{if(k==='OUT'){const e=OUT.find(x=>String(x.id)===String(id));if(!e)return toast('Dispatch entry not loaded - open the Outward tab',true);go('outward');outForm(e)}else{const e=PROD.find(x=>String(x.id)===String(id));if(!e)return toast('Production entry not loaded - open the Production tab',true);go('production');prodForm(e)}};
+ const ledger=async(l,direct)=>{
   $('#main').innerHTML='<div class="card"><h2>Ledger</h2><div class="mut">Loading ...</div></div>';
   const g=await R('negative_ledger',{p_spec:l.spec_id,p_comp:l.comp});
   if(g.error){toast('Could not load ledger: '+(g.error.message||''),true);return list()}
   const rows=g.data||[];let firstBad=rows.findIndex(x=>+x.bal<0);
+  if(direct){const fr=rows[firstBad];if(fr&&fr.id)return openEntry(fr.kind,fr.id)}
   $('#main').innerHTML=`<div class="row noprint" style="margin-bottom:12px"><button class="b l" id="nb">${bt('x','Back to Negative Stock')}</button></div>
   <div class="card"><h2>${esc(l.job)} ${esc(l.spec)} - ${CN[l.comp]||l.comp}</h2>
   <div class="kpi"><div><b style="color:#ff8a8a">${fN(l.stock)}</b>Stock now</div><div><b>${fN(l.opening)}</b>Opening</div><div><b>${fN(l.made)}</b>Made</div><div><b>${fN(l.used)}</b>Used</div><div><b>${fd(l.first_neg)}</b>First negative</div></div>
   <div class="mut" style="margin:8px 0">${l.comp==='BOTTOM'?'Bottom is made by Bottom production and used by Can production + scrap.':'Used = dispatched Nos. Made = Production entries for this component.'} The red row is where the balance first goes below zero. Open the entry there, or add the one that is missing.</div>
   <div class="row noprint" style="margin-bottom:8px"><button class="b g" id="na">${bt('plus','Add missing '+(CN[l.comp]||l.comp)+' production')}</button>${l.comp==='BOTTOM'?'':`<button class="b l" id="nd">${bt('plus','Add dispatch')}</button>`}</div>
   <div class="scroll"><table><tr><th>Date</th><th>Entry</th><th>Ref</th><th>In</th><th>Out</th><th>Balance</th><th></th></tr>
-  ${rows.map((x,i)=>`<tr style="${i===firstBad?'background:#f4b9b9':''}"><td>${fd(x.d)}</td><td>${esc(x.note)}</td><td>${esc(x.ref_code||'')}</td><td>${+x.inq?fN(x.inq):''}</td><td>${+x.outq?fN(x.outq):''}</td><td><b style="color:${+x.bal<0?'#a4161a':'inherit'}">${fN(x.bal)}</b></td><td>${x.id?ib('edit','Open this entry',`data-o="${x.kind}|${x.id}"`):''}</td></tr>`).join('')}</table></div></div>`;
+  ${rows.map((x,i)=>`<tr id="${i===firstBad?'nfirst':''}" ${x.id?`data-o="${x.kind}|${x.id}" title="Click to open this entry" `:''}style="${x.id?'cursor:pointer;':''}${i===firstBad?'background:#f4b9b9':''}"><td>${fd(x.d)}</td><td>${esc(x.note)}</td><td>${esc(x.ref_code||'')}</td><td>${+x.inq?fN(x.inq):''}</td><td>${+x.outq?fN(x.outq):''}</td><td><b style="color:${+x.bal<0?'#a4161a':'inherit'}">${fN(x.bal)}</b></td><td>${x.id?ib('edit','Open this entry',''):''}</td></tr>`).join('')}</table></div></div>`;
   $('#nb').onclick=()=>VIEWS.negstock();
-  document.querySelectorAll('[data-o]').forEach(a=>a.onclick=()=>{const [k,id]=a.dataset.o.split('|');
-   if(k==='OUT'){const e=OUT.find(x=>String(x.id)===id);if(!e)return toast('Dispatch entry not loaded - open the Outward tab',true);go('outward');outForm(e)}
-   else{const e=PROD.find(x=>String(x.id)===id);if(!e)return toast('Production entry not loaded - open the Production tab',true);go('production');prodForm(e)}});
+  document.querySelectorAll('[data-o]').forEach(a=>a.onclick=()=>{const [k,id]=a.dataset.o.split('|');openEntry(k,id)});
+  const nf=document.getElementById('nfirst');if(nf)nf.scrollIntoView({block:'center'});
   $('#na').onclick=()=>{go('production');prodForm(null);try{const k=jk(l);if(k)ss('psh',k.shape);ss('pjb',l.job);ss('psp',l.spec);ss('cm',l.comp);ss('d',l.first_neg||TODAY)}catch(e){}toast('Pick vendor, variant and colour, then enter the quantity')};
   const nd=$('#nd');if(nd)nd.onclick=()=>{go('outward');outForm(null,true);try{const k=jk(l);if(k)ss('sh',k.shape);ss('jb',l.job);ss('sp',l.spec)}catch(e){}toast('Pick vendor and variant, then enter the dispatch')}};
  list()};
